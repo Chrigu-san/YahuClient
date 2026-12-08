@@ -125,6 +125,16 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
   - Downloads versuchen es bei Verbindungsproblemen automatisch nochmal
   - Fix: Popups flackern und öffnen sich nicht mehr doppelt
 
+---- neue Nachricht ----
+
+## 📅 Verlauf (Fortsetzung)
+**08.12.2026**
+- Neue Seite **HUD** im Yahu Menü: FPS, CPS, Ping, Koordinaten, Richtung, Tempo, Uhr, Speicher, Tasten (WASD, Maus), Rüstung und Tränke als Widgets. Mit **Move widgets** frei verschieben, Grösse, Farbe und Hintergrund pro Widget
+- Auto Sprint, Sneak umschalten, Zoom (Taste C), **Freelook** (V halten, umschauen ohne dich zu drehen) und **Fullbright** (Taste B, alles hell wie am Tag)
+- Mehr Widgets: Combo, Item Zähler, Tag Zähler, Biom
+- Im Singleplayer pausiert das Spiel, solange das Yahu Menü offen ist
+
 ## 🔜 Bald
+- Mehr Lunar-Features (Minimap, Waypoints, Chat Mods und mehr)
 - Cosmetics Shop mit Umhängen, Flügeln und Hüten
 -# Fragen oder Fehler gefunden? Schreib es hier auf dem Server.

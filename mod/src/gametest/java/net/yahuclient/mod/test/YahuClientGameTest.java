@@ -92,7 +92,7 @@ public class YahuClientGameTest implements FabricClientGameTest {
 		context.waitForScreen(YahuScreen.class);
 		context.waitTicks(10);
 		context.takeScreenshot("yahu-menu-grid");
-		String[] pages = {"crosshair", "lyrics", "skybox", "inventory", "packs"};
+		String[] pages = {"hud", "crosshair", "lyrics", "skybox", "inventory", "packs"};
 		for (int page = 0; page < pages.length; page++) {
 			int p = page;
 			context.runOnClient(mc -> ((YahuScreen) mc.gui.screen()).select(p));
@@ -102,13 +102,13 @@ public class YahuClientGameTest implements FabricClientGameTest {
 		// the packs page, scrolled to the results Modrinth sent
 		context.runOnClient(mc -> {
 			var screen = (YahuScreen) mc.gui.screen();
-			screen.select(4);
+			screen.select(5);
 			screen.mouseScrolled(screen.width - 40, screen.height / 2.0, 0, -6);
 		});
 		context.waitTicks(20);
 		context.takeScreenshot("yahu-menu-packs-results");
 		// scrolled down on the crosshair page, where the PvP settings are
-		context.runOnClient(mc -> ((YahuScreen) mc.gui.screen()).select(0));
+		context.runOnClient(mc -> ((YahuScreen) mc.gui.screen()).select(1));
 		context.waitTicks(5);
 		context.runOnClient(mc -> {
 			var screen = (YahuScreen) mc.gui.screen();
@@ -129,6 +129,33 @@ public class YahuClientGameTest implements FabricClientGameTest {
 			context.getInput().lookAt(0, 0);
 			context.waitTicks(5);
 			context.takeScreenshot("yahu-crosshair-default");
+			// the Yahu menu in a singleplayer world stops the game; the HUD layout editor shows the widgets
+			context.setScreen(() -> new YahuScreen(null, java.util.List.of(), () -> { }, true));
+			context.waitTicks(5);
+			if (!context.computeOnClient(mc -> mc.isPaused())) {
+				throw new AssertionError("the game keeps running behind the Yahu menu");
+			}
+			context.setScreen(() -> new net.yahuclient.mod.hud.HudEditor(null, () -> { }));
+			context.waitTicks(10);
+			context.takeScreenshot("yahu-hud-editor");
+			context.setScreen(() -> null);
+			context.waitTicks(5);
+			// fullbright at midnight, and freelook swinging the camera round the player
+			world.getServer().runCommand("time set midnight");
+			context.waitTicks(20);
+			context.takeScreenshot("yahu-night");
+			context.runOnClient(mc -> YahuMod.config().hud.fullbright = true);
+			context.waitTicks(10);
+			context.takeScreenshot("yahu-fullbright");
+			context.runOnClient(mc -> YahuMod.config().hud.fullbright = false);
+			context.runOnClient(mc -> net.yahuclient.mod.hud.Freelook.forced = true);
+			context.waitTicks(5);
+			context.runOnClient(mc -> net.yahuclient.mod.hud.Freelook.turn(900, 0));
+			context.waitTicks(5);
+			context.takeScreenshot("yahu-freelook");
+			context.runOnClient(mc -> net.yahuclient.mod.hud.Freelook.forced = false);
+			context.waitTicks(5);
+			world.getServer().runCommand("time set day");
 
 			context.runOnClient(mc -> {
 				YahuConfig.Crosshair c = YahuMod.config().crosshair;

@@ -462,6 +462,7 @@ public class YahuScreen extends Screen {
 
 	@Override
 	public boolean isPauseScreen() {
-		return false;
+		// in a singleplayer world the game stands still while the menu is open (Minecraft ignores this on servers)
+		return inWorld;
 	}
 }
