@@ -18,6 +18,7 @@ public final class YahuConfig {
 	public Skybox skybox = new Skybox();
 	public Inventory inventory = new Inventory();
 	public Menu menu = new Menu();
+	public Hud hud = new Hud();
 
 	/** The crosshair is built from three parts that can be combined: arms, a center dot and a ring. Sizes are screen pixels. */
 	public static final class Crosshair {
@@ -110,6 +111,56 @@ public final class YahuConfig {
 		public boolean hideClouds = true;       // no clouds under a custom sky
 	}
 
+
+	/** One widget of the HUD: where it sits (per mille of the free space, so 1000 is flush right/bottom), how big, and its look. */
+	public static final class Widget {
+		public boolean enabled;
+		public int x, y;
+		public int scale = 100;       // percent
+		public int color = 0xFFFFFFFF;
+		public boolean background = true;
+		public int opacity = 45;      // of the background, percent
+		public boolean shadow = true;
+
+		public Widget() {
+		}
+
+		public Widget(boolean enabled, int x, int y) {
+			this.enabled = enabled;
+			this.x = x;
+			this.y = y;
+		}
+	}
+
+	/** The HUD: small widgets on the game screen, each placeable anywhere (drag them in the HUD editor). */
+	public static final class Hud {
+		public boolean enabled = true;
+		public Widget fps = new Widget(true, 8, 8);
+		public Widget cps = new Widget(true, 8, 75);
+		public Widget ping = new Widget(false, 8, 142);
+		public Widget coords = new Widget(true, 8, 215);
+		public Widget direction = new Widget(false, 8, 300);
+		public Widget speed = new Widget(false, 8, 350);
+		public Widget clock = new Widget(false, 8, 400);
+		public Widget memory = new Widget(false, 8, 450);
+		public Widget keys = new Widget(true, 8, 900);
+		public Widget armor = new Widget(true, 992, 700);
+		public Widget effects = new Widget(true, 992, 8);
+		public Widget server = new Widget(false, 500, 8);
+		public Widget combo = new Widget(false, 500, 60);
+		public Widget day = new Widget(false, 8, 500);
+		public Widget biome = new Widget(false, 8, 550);
+		public Widget items = new Widget(false, 8, 600);
+		public boolean sneakToggle = false;    // one press of sneak keeps you sneaking until you press it again
+		public boolean fullbright = false;     // the world as bright as day everywhere (key B)
+		public boolean freelook = true;        // hold V to look around without turning
+		public boolean sprintToggle = false;   // hold forward and you sprint, no need for the sprint key
+		public boolean zoom = true;            // hold the zoom key (C) to look closer
+		public int zoomFov = 30;
+		public int armorSide = 0;              // 0 = list, 1 = row
+		public boolean twelveHour = false;
+	}
+
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
 	public static YahuConfig load(Path file) {
@@ -174,6 +225,9 @@ public final class YahuConfig {
 		}
 		if (skybox.customFile == null) {
 			skybox.customFile = "";
+		}
+		if (hud == null) {
+			hud = new Hud();
 		}
 		version = 2;
 	}

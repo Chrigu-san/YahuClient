@@ -24,6 +24,7 @@ own account.
 - **Settings profiles:** Make profiles like PvP or Building and pick one per instance: Minecraft settings, key bindings
   and the Yahu mod's settings are then the same in every instance on that profile. The **Profiles** button in the side bar
   makes a profile from any instance, exports it to a `.yahuprofile` file and imports one from a friend.
+- **HUD in the game:** The **HUD** page of the Yahu menu has FPS, CPS, ping, coordinates, direction, speed, clock, memory, server, keystrokes, armor status and potion effects as widgets. Move them with **Move widgets...** (drag; right click removes), set size, color, background and shadow for each. Also auto sprint, toggle sneak, zoom (hold **C**), freelook (hold **V**, look around without turning) and fullbright (key **B**). More widgets: combo, item counter, day counter, biome. In singleplayer the game pauses while the Yahu menu is open.
 - **Packs in the game:** The **Packs** page of the Yahu menu (Right Shift) finds resource packs and shaders on Modrinth and installs them with one click into the instance you are playing.
 - **Setup steps for a new instance:** The new-instance dialog is short (name and version; group and folder sit behind
   "Advanced options"). For an instance made from scratch, a wizard follows: mods, resource packs, shaders (one-click

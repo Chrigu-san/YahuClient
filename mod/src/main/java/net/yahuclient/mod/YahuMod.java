@@ -61,6 +61,9 @@ public class YahuMod implements ClientModInitializer {
 	private Path configFile;
 	private YahuConfig config;
 	private KeyMapping menuKey;
+	private KeyMapping zoomKey, freelookKey, fullbrightKey;
+	private int savedFov = -1;
+	private boolean sneaking;
 	private LyricsController lyrics;
 
 	private final SkyAnchor skyAnchor = new SkyAnchor();
@@ -120,14 +123,25 @@ public class YahuMod implements ClientModInitializer {
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "yahu"));
 		menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.yahu.menu", InputConstants.Type.KEYBOARD, MENU_KEY, category));
 
+		zoomKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.yahu.zoom", InputConstants.Type.KEYBOARD, InputConstants.KEY_C, category));
+		freelookKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.yahu.freelook", InputConstants.Type.KEYBOARD, InputConstants.KEY_V, category));
+		fullbrightKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.yahu.fullbright", InputConstants.Type.KEYBOARD, InputConstants.KEY_B, category));
+
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			hudTick(mc);
 			while (menuKey.consumeClick()) {
 				openMenu(mc, null);
 			}
 			lyrics.tick(config.lyrics);
 			Skybox.update(config.skybox);
 		});
-		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> lyrics.shutdown());
+		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
+			lyrics.shutdown();
+			endZoom(mc);
+		});
+
+		// the HUD widgets: FPS, CPS, keystrokes, armor and the rest
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(ID, "hud"), (g, delta) -> net.yahuclient.mod.hud.HudRenderer.draw(g, false));
 
 		// the custom crosshair replaces the vanilla one while it is on; off, the vanilla one comes back untouched
 		HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> (g, delta) -> {
@@ -149,6 +163,7 @@ public class YahuMod implements ClientModInitializer {
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
 			if (level.isClientSide()) {
 				lastHitMs = System.currentTimeMillis();
+				net.yahuclient.mod.hud.HudRenderer.hit();
 			}
 			return InteractionResult.PASS;
 		});
@@ -238,6 +253,49 @@ public class YahuMod implements ClientModInitializer {
 		widgets.add(button);
 	}
 
+	/** Sprint on its own and zoom, the two HUD options that act on the game. */
+	private void hudTick(Minecraft mc) {
+		var hud = config.hud;
+		while (fullbrightKey.consumeClick()) {
+			hud.fullbright = !hud.fullbright;
+			config.save(configFile);
+		}
+		net.yahuclient.mod.hud.Freelook.update(mc, hud.freelook && freelookKey.isDown());
+		if (mc.player == null) {
+			endZoom(mc);
+			return;
+		}
+		if (hud.sneakToggle && mc.gui.screen() == null) {
+			// the sneak key flips sneaking on and off; the real key state is overridden while it is on
+			while (mc.options.keyShift.consumeClick()) {
+				sneaking = !sneaking;
+			}
+			if (sneaking) {
+				mc.options.keyShift.setDown(true);
+			}
+		} else {
+			sneaking = false;
+		}
+		if (hud.sprintToggle && mc.gui.screen() == null && mc.options.keyUp.isDown() && !mc.player.isShiftKeyDown() && !mc.player.isUsingItem()) {
+			mc.options.keySprint.setDown(true);
+		}
+		if (hud.zoom && mc.gui.screen() == null && zoomKey.isDown()) {
+			if (savedFov < 0) {
+				savedFov = mc.options.fov().get();
+			}
+			mc.options.fov().set(hud.zoomFov);
+		} else {
+			endZoom(mc);
+		}
+	}
+
+	private void endZoom(Minecraft mc) {
+		if (savedFov >= 0) {
+			mc.options.fov().set(savedFov);
+			savedFov = -1;
+		}
+	}
+
 	private void openMenu(Minecraft mc, Screen parent) {
 		mc.setScreenAndShow(new YahuScreen(parent, mods(), () -> config.save(configFile), mc.level != null));
 	}
@@ -246,10 +304,47 @@ public class YahuMod implements ClientModInitializer {
 	// the mods as the menu shows them
 
 	private List<ModEntry> mods() {
-		return List.of(crosshairMod(), lyricsMod(), skyboxMod(), inventoryMod(), packsMod(), menuMod());
+		return List.of(hudMod(), crosshairMod(), lyricsMod(), skyboxMod(), inventoryMod(), packsMod(), menuMod());
 	}
 
 	private final net.yahuclient.mod.packs.PackBrowser packs = new net.yahuclient.mod.packs.PackBrowser();
+
+	private ModEntry hudMod() {
+		var h = config.hud;
+		List<Control> controls = new ArrayList<>();
+		controls.add(new Control.Section("Layout"));
+		controls.add(new Control.Buttons("", List.of(new Control.Buttons.Action("Move widgets...", () -> {
+			Minecraft mc = Minecraft.getInstance();
+			if (mc.level != null) {
+				mc.setScreenAndShow(new net.yahuclient.mod.hud.HudEditor(mc.gui.screen(), () -> config.save(configFile)));
+			}
+		}))));
+		controls.add(new Control.Note(() -> Minecraft.getInstance().level == null ? "Join a world to move the widgets." : "Drag each widget where you want it. Right click removes it."));
+		controls.add(new Control.Section("Play"));
+		controls.add(new Control.Toggle("Auto sprint", () -> h.sprintToggle, v -> h.sprintToggle = v));
+		controls.add(new Control.Note(() -> "Hold forward and you sprint, no sprint key needed."));
+		controls.add(new Control.Toggle("Toggle sneak", () -> h.sneakToggle, v -> h.sneakToggle = v));
+		controls.add(new Control.Note(() -> "Press sneak once to keep sneaking, again to stop."));
+		controls.add(new Control.Toggle("Zoom (key C)", () -> h.zoom, v -> h.zoom = v));
+		controls.add(Control.Slider.ints("Zoom FOV", 10, 70, "", () -> h.zoomFov, v -> h.zoomFov = v));
+		controls.add(new Control.Toggle("Freelook (hold V)", () -> h.freelook, v -> h.freelook = v));
+		controls.add(new Control.Note(() -> "Look around your character without turning it."));
+		controls.add(new Control.Toggle("Fullbright (key B)", () -> h.fullbright, v -> h.fullbright = v));
+		controls.add(new Control.Note(() -> "The world as bright as day, in caves and at night."));
+		controls.add(new Control.Toggle("12 hour clock", () -> h.twelveHour, v -> h.twelveHour = v));
+		for (var def : net.yahuclient.mod.hud.HudRenderer.DEFS) {
+			var w = def.config().apply(h);
+			controls.add(new Control.Section(def.label()));
+			controls.add(new Control.Toggle("Show", () -> w.enabled, v -> w.enabled = v));
+			controls.add(Control.Slider.ints("Size", 50, 250, "%", () -> w.scale, v -> w.scale = v));
+			controls.add(new Control.Colors("Color", () -> w.color, v -> w.color = v));
+			controls.add(new Control.Toggle("Background", () -> w.background, v -> w.background = v));
+			controls.add(Control.Slider.ints("Background opacity", 0, 100, "%", () -> w.opacity, v -> w.opacity = v));
+			controls.add(new Control.Toggle("Shadow", () -> w.shadow, v -> w.shadow = v));
+		}
+		return new ModEntry("HUD", "FPS, CPS, keys, armor", "Widgets on your screen: FPS, CPS, ping, coordinates, keystrokes, armor, potion effects, speed, clock and more. Put them anywhere, in any color and size.",
+				Theme.WARN, "#", () -> h.enabled, v -> h.enabled = v, controls, null, null);
+	}
 
 	private ModEntry packsMod() {
 		var browser = packs;
