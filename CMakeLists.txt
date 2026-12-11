@@ -495,6 +495,9 @@ elseif(UNIX)
 
     install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/launcher/qtlogging.ini" DESTINATION "share/${Launcher_Name}")
 
+    # The Yahu mod (mod/, built with Gradle first); YahuMods::bundledJar() looks for it here on Linux
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/mod/build/libs/yahu-mod.jar" DESTINATION "share/${Launcher_Name}/mods" OPTIONAL)
+
     set(PLUGIN_DEST_DIR "plugins")
     set(BUNDLE_DEST_DIR ".")
     set(RESOURCES_DEST_DIR ".")

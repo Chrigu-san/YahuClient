@@ -1,0 +1,106 @@
+# Yahu Client for Arch Linux and Arch based distros (CachyOS, Ryoku, EndeavourOS, ...)
+#
+# Builds the launcher and the Yahu mod from the latest main branch.
+# Easiest: scripts/yahu-install-linux.sh, which runs makepkg -si with this file.
+# By hand:   cd packaging/arch && makepkg -si
+#
+# Optional environment variables:
+#   YAHU_MSA_CLIENT_ID   Microsoft client ID for the Microsoft login (not in the repo, same as on Windows).
+#                        Without it, set it later in the launcher under Settings > APIs.
+#   YAHU_CURSEFORGE_KEY  CurseForge API key (optional, without it only Modrinth is offered)
+#   YAHU_GIT_URL         Where to get the source, e.g. git+file:///home/you/YahuClient for a local checkout
+
+pkgname=yahuclient-git
+_pkgname=YahuClient
+pkgver=0.1.9
+pkgrel=1
+pkgdesc="Yahu Client: Minecraft launcher (Prism Launcher fork) with the Yahu in-game mod"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Chrigu-san/YahuClient"
+license=('GPL-3.0-only')
+depends=(
+  'cmark'
+  'gcc-libs'
+  'glibc'
+  'hicolor-icon-theme'
+  'libarchive'
+  'qrencode'
+  'qt6-base'
+  'qt6-imageformats'
+  'qt6-networkauth'
+  'qt6-svg'
+  'qt6-wayland'
+  'tomlplusplus'
+  'zlib'
+)
+makedepends=(
+  'cmake'
+  'extra-cmake-modules'
+  'gamemode'
+  'git'
+  'jdk17-openjdk'   # Prism's helper jars are built for Java 7, newer JDKs can't do that anymore
+  'jdk25-openjdk'   # the Yahu mod targets Java 25 (Minecraft 26.x)
+  'ninja'
+  'scdoc'
+)
+optdepends=(
+  'jre25-openjdk: Java for Minecraft 26.x (the launcher can also download Java by itself)'
+  'jre21-openjdk: Java for Minecraft 1.20.5 to 1.21.x'
+  'jre17-openjdk: Java for Minecraft 1.17 to 1.20.4'
+  'gamemode: Feral GameMode while playing'
+  'glfw: use the system GLFW (helps on some Wayland setups)'
+  'xorg-xwayland: Minecraft runs through XWayland on Hyprland, niri and other Wayland desktops'
+  'flite: narrator / text to speech in Minecraft'
+)
+provides=('yahuclient')
+conflicts=('yahuclient')
+source=(
+  "$_pkgname::${YAHU_GIT_URL:-git+https://github.com/Chrigu-san/YahuClient.git#branch=main}"
+  'libnbtplusplus::git+https://github.com/PrismLauncher/libnbtplusplus.git'
+)
+sha256sums=('SKIP' 'SKIP')
+
+pkgver() {
+  cd "$_pkgname"
+  local major minor patch
+  major=$(sed -n 's/^set(Launcher_VERSION_MAJOR \([0-9]*\))/\1/p' CMakeLists.txt)
+  minor=$(sed -n 's/^set(Launcher_VERSION_MINOR \([0-9]*\))/\1/p' CMakeLists.txt)
+  patch=$(sed -n 's/^set(Launcher_VERSION_PATCH \([0-9]*\))/\1/p' CMakeLists.txt)
+  printf "%s.%s.%s.r%s.g%s" "$major" "$minor" "$patch" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+prepare() {
+  cd "$_pkgname"
+  # only the nbt submodule is needed; vcpkg is for Windows, Arch has every library itself
+  git submodule init libraries/libnbtplusplus
+  git config submodule.libraries/libnbtplusplus.url "$srcdir/libnbtplusplus"
+  git -c protocol.file.allow=always submodule update libraries/libnbtplusplus
+}
+
+build() {
+  # 1. the in-game mod (Gradle downloads Minecraft, Fabric and Loom, so this needs internet)
+  cd "$srcdir/$_pkgname/mod"
+  JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./gradlew --no-daemon --no-configuration-cache assemble
+
+  # 2. the launcher (the install step picks up mod/build/libs/yahu-mod.jar)
+  cd "$srcdir"
+  JAVA_HOME=/usr/lib/jvm/java-17-openjdk \
+  cmake -S "$_pkgname" -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DJava_JAVA_EXECUTABLE=/usr/lib/jvm/java-17-openjdk/bin/java \
+    -DJava_JAVAC_EXECUTABLE=/usr/lib/jvm/java-17-openjdk/bin/javac \
+    -DJava_JAR_EXECUTABLE=/usr/lib/jvm/java-17-openjdk/bin/jar \
+    -DLauncher_BUILD_PLATFORM="archlinux" \
+    -DLauncher_ENABLE_JAVA_DOWNLOADER=ON \
+    -DLauncher_MSA_CLIENT_ID="${YAHU_MSA_CLIENT_ID:-}" \
+    -DLauncher_CURSEFORGE_API_KEY="${YAHU_CURSEFORGE_KEY:-}" \
+    -DBUILD_TESTING=OFF
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  test -f "$pkgdir/usr/share/$_pkgname/mods/yahu-mod.jar" \
+    || { echo "yahu-mod.jar is missing from the package"; return 1; }
+}
