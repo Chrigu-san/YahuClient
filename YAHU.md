@@ -101,6 +101,20 @@ scripts\yahu-build.bat
 
 The result ends up in `install\yahuclient.exe`.
 
+## Installing on Linux (Arch, CachyOS, Ryoku and other Arch based distros)
+
+`packaging/arch/PKGBUILD` builds a pacman package (`yahuclient-git`) from the latest `main`: first the mod with Gradle (JDK 25), then the launcher with CMake against the system Qt 6 (Prism's helper jars need JDK 17). The binary goes to `/usr/bin/yahuclient`, the mod to `/usr/share/YahuClient/mods/yahu-mod.jar` (`YahuMods::bundledJar()` looks there on Linux), plus a desktop entry and icons. The kernel doesn't matter (stock Arch, `linux-cachyos`, ...); on CachyOS pacman takes the optimized Qt from CachyOS's repos by itself.
+
+```sh
+./scripts/yahu-install-linux.sh              # latest main from GitHub
+./scripts/yahu-install-linux.sh --local      # this checkout (last commit of the current branch)
+./scripts/yahu-install-linux.sh --uninstall
+```
+
+The script installs `base-devel` and `git`, then runs `makepkg -si`. Updating is running it again. Microsoft login needs the client ID like on Windows: `YAHU_MSA_CLIENT_ID=...` in `~/.config/yahuclient/build.env`, or set it in the launcher under *Settings > APIs*. On Wayland desktops (Hyprland, niri) the launcher runs natively through `qt6-wayland`, Minecraft through XWayland.
+
+Windows only for now: live lyrics (`now-playing.ps1` reads the Windows media session; Linux would need MPRIS through `playerctl`) and writing server names into the hosts file.
+
 ## Tests
 
 Tests live in `tests/` (Qt Test, one `LauncherTests` executable). Yahu's own:
