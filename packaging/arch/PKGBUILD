@@ -80,7 +80,8 @@ prepare() {
 build() {
   # 1. the in-game mod (Gradle downloads Minecraft, Fabric and Loom, so this needs internet)
   cd "$srcdir/$_pkgname/mod"
-  JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./gradlew --no-daemon --no-configuration-cache assemble
+  # gradlew may lack its exec bit (committed from Windows), so run it through sh
+  JAVA_HOME=/usr/lib/jvm/java-25-openjdk sh ./gradlew --no-daemon --no-configuration-cache assemble
 
   # 2. the launcher (the install step picks up mod/build/libs/yahu-mod.jar)
   cd "$srcdir"
@@ -95,6 +96,7 @@ build() {
     -DLauncher_ENABLE_JAVA_DOWNLOADER=ON \
     -DLauncher_MSA_CLIENT_ID="${YAHU_MSA_CLIENT_ID:-}" \
     -DLauncher_CURSEFORGE_API_KEY="${YAHU_CURSEFORGE_KEY:-}" \
+    -DLauncher_WARNING_AS_ERROR=OFF \
     -DBUILD_TESTING=OFF
   cmake --build build
 }
