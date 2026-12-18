@@ -124,6 +124,7 @@
 #include "ui/yahu/YahuHero.h"
 #include "ui/yahu/YahuSheetHost.h"
 #include "ui/yahu/YahuSidebar.h"
+#include "ui/yahu/YahuTitleBar.h"
 
 #include "minecraft/PackProfile.h"
 #include "minecraft/VersionFile.h"
@@ -162,6 +163,10 @@ QString profileInUseFilter(const QString& profile, bool used)
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+#ifdef Q_OS_WIN
+    // frameless, but still a normal top-level window for Windows: snapping, the shadow and animations stay (nativeEvent)
+    setWindowFlag(Qt::FramelessWindowHint, true);
+#endif
 
     setWindowIcon(APPLICATION->logo());
     setWindowTitle(APPLICATION->applicationDisplayName());
@@ -417,7 +422,20 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         view->setParent(library);
         view->viewport()->setAutoFillBackground(false);
         view->setAutoFillBackground(false);
+#ifdef Q_OS_WIN
+        // the system title bar is gone (see nativeEvent): the launcher draws its own above everything else
+        auto* holder = new QWidget(ui->centralWidget);
+        auto* holderLayout = new QVBoxLayout(holder);
+        holderLayout->setContentsMargins(0, 0, 0, 0);
+        holderLayout->setSpacing(0);
+        m_titleBar = new YahuTitleBar(this);
+        holderLayout->addWidget(m_titleBar);
+        holderLayout->addWidget(backdrop, 1);
+        ui->horizontalLayout->addWidget(holder);
+        setProperty("yahuTitleBarHeight", YahuTitleBar::kHeight);
+#else
         ui->horizontalLayout->addWidget(backdrop);
+#endif
     }
     // The cat background
     {
@@ -1962,3 +1980,79 @@ void MainWindow::handleInstanceRename(const QString& before, const QString& afte
         APPLICATION->instances()->setInstanceGroup(newID, origGroup);
     }
 }
+
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <windowsx.h>
+
+void MainWindow::showEvent(QShowEvent* event)
+{
+    QMainWindow::showEvent(event);
+    // a frameless Qt window has no resize border or minimize / maximize styles; give them back so Windows snapping,
+    // the drop shadow and the minimize / maximize animations all work, then hide the frame again in WM_NCCALCSIZE
+    if (!m_frameStyled) {
+        m_frameStyled = true;
+        const HWND hwnd = reinterpret_cast<HWND>(winId());
+        const LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE);
+        SetWindowLongPtr(hwnd, GWL_STYLE, style | WS_THICKFRAME | WS_CAPTION | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result)
+{
+    if (eventType != "windows_generic_MSG") {
+        return QMainWindow::nativeEvent(eventType, message, result);
+    }
+    const MSG* msg = static_cast<const MSG*>(message);
+    switch (msg->message) {
+        case WM_NCCALCSIZE:
+            if (msg->wParam) {
+                auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(msg->lParam);
+                if (IsZoomed(msg->hwnd)) {
+                    // a maximized window overhangs the screen by its (invisible) border; pull it back in
+                    const int frameX = GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                    const int frameY = GetSystemMetrics(SM_CYSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                    params->rgrc[0].left += frameX;
+                    params->rgrc[0].right -= frameX;
+                    params->rgrc[0].top += frameY;
+                    params->rgrc[0].bottom -= frameY;
+                }
+                *result = 0;  // the whole window is client area: no system title bar, no border
+                return true;
+            }
+            break;
+        case WM_NCHITTEST: {
+            RECT wr;
+            GetWindowRect(msg->hwnd, &wr);
+            const int x = GET_X_LPARAM(msg->lParam);
+            const int y = GET_Y_LPARAM(msg->lParam);
+            if (!IsZoomed(msg->hwnd)) {
+                const int border = qRound(7 * devicePixelRatioF());
+                const bool left = x < wr.left + border, right = x >= wr.right - border;
+                const bool top = y < wr.top + border, bottom = y >= wr.bottom - border;
+                if (top && left) { *result = HTTOPLEFT; return true; }
+                if (top && right) { *result = HTTOPRIGHT; return true; }
+                if (bottom && left) { *result = HTBOTTOMLEFT; return true; }
+                if (bottom && right) { *result = HTBOTTOMRIGHT; return true; }
+                if (left) { *result = HTLEFT; return true; }
+                if (right) { *result = HTRIGHT; return true; }
+                if (top) { *result = HTTOP; return true; }
+                if (bottom) { *result = HTBOTTOM; return true; }
+            }
+            if (m_titleBar && m_titleBar->isVisible()) {
+                const QPoint local = m_titleBar->mapFromGlobal(QPointF(x / devicePixelRatioF(), y / devicePixelRatioF()).toPoint());
+                if (m_titleBar->rect().contains(local) && m_titleBar->buttonAt(local) == YahuTitleBar::None) {
+                    *result = HTCAPTION;  // dragging, double click to maximize, snapping
+                    return true;
+                }
+            }
+            break;
+        }
+        default:
+            break;
+    }
+    return QMainWindow::nativeEvent(eventType, message, result);
+}
+#endif

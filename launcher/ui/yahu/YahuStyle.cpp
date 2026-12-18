@@ -42,20 +42,22 @@ void loadFonts()
 
 QFont displayFont(qreal pointSize, QFont::Weight weight)
 {
-    QFont font(QFontDatabase::hasFamily(displayFamily) ? displayFamily : QApplication::font().family());
+    QFont font(QFontDatabase::hasFamily(uiFamily) ? uiFamily : QApplication::font().family());
     font.setPointSizeF(pointSize);
-    font.setWeight(weight);
+    font.setWeight(weight >= QFont::Black ? QFont::ExtraBold : weight);
+    font.setHintingPreference(QFont::PreferNoHinting);
     return font;
 }
 
 QFont pixelFont(int pixelSize)
 {
-    QFont font(QFontDatabase::hasFamily(pixelFamily) ? pixelFamily : QApplication::font().family());
-    font.setPixelSize(pixelSize);
+    // small caps labels: the UI face, semibold and spaced out, smooth like everything else
+    QFont font(QFontDatabase::hasFamily(uiFamily) ? uiFamily : QApplication::font().family());
+    font.setPixelSize(qMax(10, pixelSize + 2));
+    font.setWeight(QFont::DemiBold);
     font.setCapitalization(QFont::AllUppercase);
-    font.setLetterSpacing(QFont::AbsoluteSpacing, 1.0);
-    font.setStyleStrategy(QFont::NoAntialias);
-    font.setHintingPreference(QFont::PreferFullHinting);
+    font.setLetterSpacing(QFont::AbsoluteSpacing, 0.8);
+    font.setHintingPreference(QFont::PreferNoHinting);
     return font;
 }
 
@@ -78,62 +80,53 @@ QPainterPath chamfer(const QRectF& r, qreal cut)
 QPainterPath rounded(const QRectF& r, qreal radius)
 {
     QPainterPath path;
+    radius = qMin(radius, qMin(r.width(), r.height()) / 2.0);
     if (radius <= 0.5) {
         path.addRect(r);
-        return path;
+    } else {
+        path.addRoundedRect(r, radius, radius);
     }
-    // two steps per corner, like a rounded block in pixel art: the outer row is in by 2u, the next by u
-    const qreal u = qMin(qMax(2.0, std::round(radius / 4.0)), qMin(r.width(), r.height()) / 4.0);
-    const qreal L = r.left(), T = r.top(), R = r.right(), B = r.bottom();
-    path.moveTo(L, T + 2 * u);
-    path.lineTo(L + u, T + 2 * u);
-    path.lineTo(L + u, T + u);
-    path.lineTo(L + 2 * u, T + u);
-    path.lineTo(L + 2 * u, T);
-    path.lineTo(R - 2 * u, T);
-    path.lineTo(R - 2 * u, T + u);
-    path.lineTo(R - u, T + u);
-    path.lineTo(R - u, T + 2 * u);
-    path.lineTo(R, T + 2 * u);
-    path.lineTo(R, B - 2 * u);
-    path.lineTo(R - u, B - 2 * u);
-    path.lineTo(R - u, B - u);
-    path.lineTo(R - 2 * u, B - u);
-    path.lineTo(R - 2 * u, B);
-    path.lineTo(L + 2 * u, B);
-    path.lineTo(L + 2 * u, B - u);
-    path.lineTo(L + u, B - u);
-    path.lineTo(L + u, B - 2 * u);
-    path.lineTo(L, B - 2 * u);
-    path.closeSubpath();
     return path;
 }
 
+// Glass edges instead of block edges: a fine rim that is bright where light hits (top, a little on the left) and nearly gone
+// at the bottom, plus a soft sheen just under the top edge. The same call as before, so every widget gets the new look.
 void blockEdges(QPainter& p, const QRectF& r, qreal radius, qreal width, qreal strength)
 {
+    Q_UNUSED(width);
     p.save();
-    p.setClipPath(rounded(r, radius), Qt::IntersectClip);
-    p.setPen(Qt::NoPen);
-    const QColor hi = withAlpha(Qt::white, 0.16 * strength);
-    const QColor lo = withAlpha(Qt::black, 0.38 * strength);
-    p.fillRect(QRectF(r.left(), r.top(), r.width(), width), hi);
-    p.fillRect(QRectF(r.left(), r.top() + width, width, r.height() - 2 * width), hi);
-    p.fillRect(QRectF(r.left(), r.bottom() - width * 1.5, r.width(), width * 1.5), lo);
-    p.fillRect(QRectF(r.right() - width, r.top() + width, width, r.height() - width * 2.5), lo);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    const QRectF rim = r.adjusted(0.5, 0.5, -0.5, -0.5);
+    QLinearGradient edge(rim.topLeft(), rim.bottomLeft());
+    edge.setColorAt(0.0, withAlpha(Qt::white, 0.30 * strength));
+    edge.setColorAt(0.35, withAlpha(Qt::white, 0.10 * strength));
+    edge.setColorAt(1.0, withAlpha(Qt::white, 0.05 * strength));
+    p.setPen(QPen(QBrush(edge), 1.0));
+    p.setBrush(Qt::NoBrush);
+    p.drawPath(rounded(rim, radius));
+    p.setClipPath(rounded(r, radius));
+    QLinearGradient sheen(r.topLeft(), QPointF(r.left(), r.top() + qMin(r.height() * 0.5, 46.0)));
+    sheen.setColorAt(0.0, withAlpha(Qt::white, 0.07 * strength));
+    sheen.setColorAt(1.0, withAlpha(Qt::white, 0.0));
+    p.fillRect(QRectF(r.left(), r.top(), r.width(), qMin(r.height() * 0.5, 46.0)), sheen);
     p.restore();
 }
 
 QColor blockColor(int index)
 {
-    const QColor colors[] = { accent, sky, gold, amethyst, copper, diamond, redstone };
-    const int n = int(std::size(colors));
-    return colors[((index % n) + n) % n];
+    // one accent for the whole launcher, like Lunar: navigation and panels no longer wear a rainbow
+    Q_UNUSED(index);
+    return accent;
 }
 
 QList<Palette> palettes()
 {
     return {
-        // the default: night blue surfaces under bright block colors
+        // the default: black glass with a violet light, like the in-game menu
+        { QStringLiteral("glass"), QObject::tr("Glass"), QColor(0x04, 0x04, 0x06), QColor(0x0B, 0x0B, 0x10), QColor(0x13, 0x13, 0x1B),
+          QColor(0x1B, 0x1B, 0x26), QColor(0x1D, 0x1D, 0x28), QColor(0x2E, 0x2E, 0x3E), QColor(0xF5, 0xF5, 0xF9), QColor(0xA9, 0xAA, 0xBC),
+          QColor(0x6A, 0x6B, 0x7E), QColor(0x8B, 0x6C, 0xFF), QColor(0xA8, 0x92, 0xFF), QColor(0x6B, 0x4F, 0xE0) },
+        // night blue surfaces under bright block colors
         { QStringLiteral("overworld"), QObject::tr("Overworld"), QColor(0x10, 0x13, 0x1F), QColor(0x17, 0x1C, 0x2C),
           QColor(0x1F, 0x26, 0x39), QColor(0x28, 0x31, 0x49), QColor(0x2A, 0x33, 0x50), QColor(0x3A, 0x46, 0x70), QColor(0xF7, 0xF8, 0xFC),
           QColor(0xB4, 0xBC, 0xD6), QColor(0x6E, 0x78, 0x9A), QColor(0x6C, 0xD8, 0x3E), QColor(0x9C, 0xF0, 0x6C), QColor(0x3E, 0x9A, 0x22) },

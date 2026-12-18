@@ -31,37 +31,33 @@ YahuBackdrop::YahuBackdrop(QWidget* parent) : QWidget(parent)
 void YahuBackdrop::paintEvent(QPaintEvent*)
 {
     QPainter p(this);
-    if (m_wall.size() != size()) {
-        m_wall = QPixmap(size());
+    const qreal dpr = devicePixelRatioF();
+    const QSize px = size() * dpr;
+    if (m_wall.size() != px) {
+        // drawn at the screen's real resolution, so the gradients stay smooth and crisp on 4K / high-DPI screens
+        m_wall = QPixmap(px);
+        m_wall.setDevicePixelRatio(dpr);
         m_wall.fill(ink);
         QPainter w(&m_wall);
+        w.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF r(rect());
 
-        // the wall of blocks
-        constexpr int kBlock = 32;
-        for (int y = 0; y < height(); y += kBlock) {
-            for (int x = 0; x < width(); x += kBlock) {
-                const uint h = uint(x / kBlock) * 73856093u ^ uint(y / kBlock) * 19349663u;
-                const qreal shade = ((h >> 4) % 100) / 100.0;
-                w.fillRect(QRect(x, y, kBlock, kBlock), mix(ink, shade > 0.5 ? surface : Qt::black, 0.12 + 0.18 * qAbs(shade - 0.5)));
-                w.fillRect(QRect(x, y, kBlock, 1), withAlpha(Qt::white, 0.025));
-                w.fillRect(QRect(x, y + kBlock - 1, kBlock, 1), withAlpha(Qt::black, 0.18));
-            }
-        }
-
-        // colored light: grass rising from the bottom, sky in one corner, amethyst in the other
-        const QRectF r = rect();
-        QRadialGradient floor(QPointF(r.center().x(), r.bottom() + r.height() * 0.2), r.width() * 0.7);
-        floor.setColorAt(0.0, withAlpha(accent, 0.08));
-        floor.setColorAt(1.0, withAlpha(accent, 0.0));
-        w.fillRect(r, floor);
-        QRadialGradient cool(QPointF(r.right(), r.top()), r.width() * 0.5);
-        cool.setColorAt(0.0, withAlpha(sky, 0.07));
-        cool.setColorAt(1.0, withAlpha(sky, 0.0));
-        w.fillRect(r, cool);
-        QRadialGradient warm(QPointF(r.left(), r.bottom()), r.width() * 0.45);
-        warm.setColorAt(0.0, withAlpha(amethyst, 0.06));
-        warm.setColorAt(1.0, withAlpha(amethyst, 0.0));
-        w.fillRect(r, warm);
+        // black glass: a few very soft lights deep inside the dark, which the translucent panels on top pick up
+        const auto glow = [&](QPointF c, qreal radius, QColor color, qreal alpha) {
+            QRadialGradient g(c, radius);
+            g.setColorAt(0.0, withAlpha(color, alpha));
+            g.setColorAt(0.5, withAlpha(color, alpha * 0.35));
+            g.setColorAt(1.0, withAlpha(color, 0.0));
+            w.fillRect(r, g);
+        };
+        glow(QPointF(r.width() * 0.82, r.height() * 0.05), r.width() * 0.55, accent, 0.20);
+        glow(QPointF(r.width() * 0.12, r.height() * 0.95), r.width() * 0.50, sky, 0.10);
+        glow(QPointF(r.width() * 0.55, r.height() * 1.05), r.width() * 0.60, amethyst, 0.12);
+        // a whisper of grain-free vignette so the corners fall away
+        QRadialGradient vignette(r.center(), qMax(r.width(), r.height()) * 0.75);
+        vignette.setColorAt(0.6, withAlpha(Qt::black, 0.0));
+        vignette.setColorAt(1.0, withAlpha(Qt::black, 0.45));
+        w.fillRect(r, vignette);
     }
     p.drawPixmap(0, 0, m_wall);
 }

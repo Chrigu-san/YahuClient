@@ -34,6 +34,7 @@
 #include <algorithm>
 
 #include "YahuStyle.h"
+#include "YahuTitleBar.h"
 
 using namespace YahuStyle;
 
@@ -126,6 +127,9 @@ void YahuSheetHost::adopt(QWidget* w)
                              .arg(muted.name(), raised.name(), line.name(), text.name(), accent.name(), raisedHi.name()));
     connect(close, &QToolButton::clicked, w, &QWidget::close);
     m_sheets[w].closeButton = close;
+    if (m_window->property("yahuTitleBarHeight").toInt() > 0) {
+        m_sheets[w].titleBar = new YahuTitleBar(m_window, w);
+    }
 
     w->installEventFilter(this);
     connect(w, &QObject::destroyed, this, [this, w] { m_sheets.remove(w); });
@@ -133,7 +137,8 @@ void YahuSheetHost::adopt(QWidget* w)
 
 QRect YahuSheetHost::overlayRect() const
 {
-    // the main window's client area in global coordinates
+    // the whole main window in global coordinates; the sheet draws its own copy of the title bar on top, because the
+    // main window is disabled while a dialog is open and its own bar would not answer clicks
     return m_window->geometry();
 }
 
@@ -153,7 +158,8 @@ void YahuSheetHost::updateCard(QWidget* w)
     QSize size(sheet.natural.width() + kCardPad * 2, sheet.natural.height() + kCardHeader + kCardPad);
     size = size.expandedTo(QSize(400, 180)).boundedTo(QSize(int(area.width() * 0.9), int(area.height() * 0.9)));
     QRect card(QPoint(0, 0), size);
-    card.moveCenter(QRect(QPoint(0, 0), area.size()).center());
+    const int bar = m_window->property("yahuTitleBarHeight").toInt();
+    card.moveCenter(QRect(0, bar, area.width(), area.height() - bar).center());
     w->setProperty("_yahu_card", card);
 }
 
@@ -173,12 +179,17 @@ void YahuSheetHost::place(QWidget* w)
     }
 
     const int slide = int((1.0 - sheet.enter) * (sheet.page ? 30 : 22));
+    const int bar = m_window->property("yahuTitleBarHeight").toInt();
+    if (sheet.titleBar) {
+        sheet.titleBar->setGeometry(0, 0, area.width(), bar);
+        sheet.titleBar->setVisible(bar > 0);
+    }
     auto* close = static_cast<QToolButton*>(sheet.closeButton);
     if (sheet.page) {
-        w->setContentsMargins(24, kPageHeader + 8 + slide, 24, 12 - slide);
+        w->setContentsMargins(24, bar + kPageHeader + 8 + slide, 24, 12 - slide);
         close->setText(tr("←  Back"));
         close->adjustSize();
-        close->move(28, (kPageHeader - close->height()) / 2 + slide);
+        close->move(28, bar + (kPageHeader - close->height()) / 2 + slide);
     } else {
         const QRect card = w->property("_yahu_card").toRect();
         w->setContentsMargins(card.left() + kCardPad, card.top() + kCardHeader + slide, area.width() - card.right() + kCardPad,
@@ -189,6 +200,9 @@ void YahuSheetHost::place(QWidget* w)
     }
     close->raise();
     close->show();
+    if (sheet.titleBar) {
+        sheet.titleBar->raise();
+    }
     m_placing = false;
 }
 
@@ -247,14 +261,15 @@ void YahuSheetHost::paintChrome(QWidget* w)
     const int slide = int((1.0 - sheet.enter) * (sheet.page ? 30 : 22));
 
     if (sheet.page) {
+        const int bar = m_window->property("yahuTitleBarHeight").toInt();
         p.fillRect(r, ink);
-        p.setPen(QPen(line, 1.0));
-        p.drawLine(QPointF(0, kPageHeader + slide + 0.5), QPointF(r.width(), kPageHeader + slide + 0.5));
-        p.fillRect(QRectF(28, kPageHeader + slide - 1, 52, 2), accent);
+        p.setPen(QPen(withAlpha(Qt::white, 0.06), 1.0));
+        p.drawLine(QPointF(0, bar + kPageHeader + slide + 0.5), QPointF(r.width(), bar + kPageHeader + slide + 0.5));
+        p.fillRect(QRectF(28, bar + kPageHeader + slide - 1, 52, 2), accent);
         p.setFont(displayFont(15, QFont::Bold));
         p.setPen(text);
         const int titleX = 28 + sheet.closeButton->width() + 18;
-        p.drawText(QRect(titleX, slide, r.width() - titleX - 28, kPageHeader), Qt::AlignVCenter | Qt::AlignLeft, cleanTitle(w));
+        p.drawText(QRect(titleX, bar + slide, r.width() - titleX - 28, kPageHeader), Qt::AlignVCenter | Qt::AlignLeft, cleanTitle(w));
         return;
     }
 
@@ -271,10 +286,9 @@ void YahuSheetHost::paintChrome(QWidget* w)
         p.setBrush(withAlpha(Qt::black, 0.06));
         p.drawPath(rounded(card.adjusted(-i * 2, -i * 2 + 6, i * 2, i * 2 + 6), kRadiusCard + 2 + i * 2));
     }
-    p.fillPath(shape, surface);
-    p.setPen(QPen(withAlpha(text, 0.09), 1.0));
-    p.drawPath(shape);
-    // a short grass-colored accent at the top
+    p.fillPath(shape, mix(surface, Qt::black, 0.15));
+    blockEdges(p, card, kRadiusCard + 2, 1.0, 1.0);
+    // a short accent line at the top
     p.setPen(Qt::NoPen);
     p.setBrush(accent);
     p.drawRoundedRect(QRectF(card.left() + 22, card.top() - 1, 36, 3), 1.5, 1.5);

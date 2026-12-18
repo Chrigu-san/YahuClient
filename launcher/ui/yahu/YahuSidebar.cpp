@@ -296,8 +296,8 @@ void YahuSidebar::paintEvent(QPaintEvent*)
     const qreal t = m_clock.elapsed() / 1000.0;
 
     // rail with a hairline on the right
-    p.fillRect(rect(), surface);
-    p.fillRect(QRectF(width() - 1, 0, 1, height()), line);
+    p.fillRect(rect(), withAlpha(surface, 0.55));
+    p.fillRect(QRectF(width() - 1, 0, 1, height()), withAlpha(Qt::white, 0.06));
 
     // logo, with a faint grass glow behind it
     {

@@ -60,6 +60,7 @@ class InstanceView;
 class KonamiCode;
 class YahuHero;
 class YahuSidebar;
+class YahuTitleBar;
 class QStackedWidget;
 class ServerManager;
 class InstanceTask;
@@ -77,6 +78,10 @@ class MainWindow : public QMainWindow {
     bool eventFilter(QObject* obj, QEvent* ev) override;
     void closeEvent(QCloseEvent* event) override;
     void changeEvent(QEvent* event) override;
+#ifdef Q_OS_WIN
+    void showEvent(QShowEvent* event) override;
+    bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
+#endif
 
     void checkInstancePathForProblems();
 
@@ -248,6 +253,8 @@ class MainWindow : public QMainWindow {
     QLabel* m_statusLeft = nullptr;
     YahuHero* m_hero = nullptr;
     YahuSidebar* m_sidebar = nullptr;
+    YahuTitleBar* m_titleBar = nullptr;
+    bool m_frameStyled = false;
     QStackedWidget* m_pages = nullptr;
     ServerManager* m_servers = nullptr;
     QLabel* m_statusCenter = nullptr;

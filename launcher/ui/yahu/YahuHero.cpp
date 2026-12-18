@@ -341,119 +341,36 @@ void YahuHero::paintLandscape(QPainter& p, const QRectF& b, qreal t)
     const qreal lx = m_look.x();
     const qreal ly = m_look.y();
 
-    // sky in the palette's colors (a sunset or a night), with a glow behind the hills so their silhouettes read
-    QLinearGradient sky(b.topLeft(), b.bottomLeft());
-    sky.setColorAt(0.0, scene.sky[0]);
-    sky.setColorAt(0.35, scene.sky[1]);
-    sky.setColorAt(0.7, scene.sky[2]);
-    sky.setColorAt(1.0, scene.sky[3]);
-    p.fillRect(b, sky);
-    {
-        QRadialGradient dusk(QPointF(b.center().x() - lx * 20, b.bottom()), b.width() * 0.55);
-        dusk.setColorAt(0.0, withAlpha(scene.sun ? gold : accent, scene.sun ? 0.22 : 0.07));
-        dusk.setColorAt(1.0, withAlpha(scene.sun ? gold : accent, 0.0));
-        p.fillRect(b, dusk);
-    }
+    // black glass base
+    QLinearGradient base(b.topLeft(), b.bottomRight());
+    base.setColorAt(0.0, mix(ink, accent, 0.10));
+    base.setColorAt(0.55, mix(ink, Qt::black, 0.35));
+    base.setColorAt(1.0, mix(ink, amethyst, 0.12));
+    p.fillRect(b, base);
 
-    // stars, twinkling, barely moving; at sunset only a few, high up
-    p.setPen(Qt::NoPen);
-    const int stars = scene.sun ? 24 : 70;
-    const qreal starHeight = scene.sun ? 0.3 : 0.62;
-    for (int i = 0; i < stars; ++i) {
-        const qreal x = b.left() + (0.5 + 0.5 * hash(i * 7 + 1)) * b.width() - lx * 6;
-        const qreal y = b.top() + (0.5 + 0.5 * hash(i * 13 + 5)) * b.height() * starHeight - ly * 3;
-        const qreal tw = 0.35 + 0.65 * (0.5 + 0.5 * qSin(t * (1.0 + 0.8 * (0.5 + 0.5 * hash(i))) + i));
-        const qreal s = hash(i * 3) > 0.7 ? 2.0 : 1.4;
-        p.setBrush(withAlpha(i % 9 == 0 ? gold : text, 0.55 * tw));
-        p.drawRect(QRectF(int(x), int(y), s, s));
-    }
-
-    if (scene.sun) {
-        // a big square sun sinking behind the hills, with rings of light around it
-        const QPointF m(b.left() + b.width() * 0.6 - lx * 10, b.top() + b.height() * 0.4 - ly * 5);
-        const qreal s = 44;
-        for (int ring = 3; ring >= 1; --ring) {
-            const qreal r = s / 2 + ring * 10;
-            p.setBrush(withAlpha(QColor(0xFF, 0xD8, 0x6A), 0.08 * (4 - ring)));
-            p.drawRect(QRectF(m.x() - r, m.y() - r, r * 2, r * 2));
-        }
-        p.setBrush(QColor(0xFF, 0xD5, 0x4A));
-        p.drawRect(QRectF(m.x() - s / 2, m.y() - s / 2, s, s));
-        p.setBrush(QColor(0xFF, 0xF0, 0x9A));
-        p.drawRect(QRectF(m.x() - s / 2, m.y() - s / 2, s, 6));
-        p.drawRect(QRectF(m.x() - s / 2, m.y() - s / 2, 6, s));
-        p.setBrush(QColor(0xF2, 0xA8, 0x2E));
-        p.drawRect(QRectF(m.x() + s / 2 - 6, m.y() - s / 2 + 6, 6, s - 6));
-    }
-    if (scene.clouds) {
-        // flat blocky clouds drifting slowly to the right
-        for (int i = 0; i < 6; ++i) {
-            const qreal block = 8;
-            const qreal w = block * (6 + int(4 * (0.5 + 0.5 * hash(i * 11))));
-            const qreal span = b.width() + w * 2;
-            const qreal x = b.left() - w + std::fmod(t * (6 + 3 * (0.5 + 0.5 * hash(i * 3))) + (0.5 + 0.5 * hash(i * 23)) * span, span) - lx * 14;
-            const qreal y = b.top() + 18 + (0.5 + 0.5 * hash(i * 31)) * b.height() * 0.32 - ly * 4;
-            p.setBrush(withAlpha(Qt::white, 0.22));
-            p.drawRect(QRectF(int(x), int(y), w, block * 2));
-            p.drawRect(QRectF(int(x + block * 2), int(y - block), w - block * 4, block));
-            p.setBrush(withAlpha(Qt::white, 0.12));
-            p.drawRect(QRectF(int(x), int(y + block * 2), w, block * 0.6));
-        }
-    }
-    if (!scene.sun) {
-        // pixel moon with a soft halo
-
-        const QPointF m(b.left() + b.width() * 0.62 - lx * 10, b.top() + 52 - ly * 5);
-        QRadialGradient halo(m, 70);
-        halo.setColorAt(0.0, withAlpha(QColor(0xE8, 0xF0, 0xE0), 0.14));
-        halo.setColorAt(1.0, withAlpha(QColor(0xE8, 0xF0, 0xE0), 0.0));
-        p.setBrush(halo);
-        p.drawEllipse(m, 70, 70);
-        const qreal s = 28;
-        p.setBrush(QColor(0xE6, 0xEA, 0xDC));
-        p.drawRect(QRectF(m.x() - s / 2, m.y() - s / 2, s, s));
-        p.setBrush(QColor(0xC9, 0xCE, 0xBF));
-        p.drawRect(QRectF(m.x() - 8, m.y() - 8, 6, 6));
-        p.drawRect(QRectF(m.x() + 4, m.y() + 1, 6, 6));
-        p.drawRect(QRectF(m.x() - 6, m.y() + 6, 4, 4));
-        p.setBrush(QColor(0xF6, 0xF8, 0xF0));
-        p.drawRect(QRectF(m.x() - s / 2, m.y() - s / 2, s, 3));
-    }
-
-    // three ranges of blocky hills; the nearer ones move more with the mouse
-    struct Layer {
-        qreal block;
-        qreal base;    // fraction of the banner height where the hills sit
-        qreal amp;     // hill height in blocks
-        qreal shift;   // parallax in px
-        QColor fill;
-        qreal grass;   // alpha of the grass top
-        int seed;
+    // slow drifting lights, following the mouse a little
+    const auto orb = [&](qreal fx, qreal fy, qreal radius, QColor color, qreal alpha, qreal phase, qreal parallax) {
+        const QPointF c(b.left() + b.width() * fx + qSin(t * 0.35 + phase) * 26 - lx * parallax,
+                        b.top() + b.height() * fy + qCos(t * 0.28 + phase) * 16 - ly * parallax * 0.5);
+        QRadialGradient g(c, radius);
+        g.setColorAt(0.0, withAlpha(color, alpha));
+        g.setColorAt(0.45, withAlpha(color, alpha * 0.3));
+        g.setColorAt(1.0, withAlpha(color, 0.0));
+        p.fillRect(b, g);
     };
-    const std::array<Layer, 3> layers = { {
-        { 10, 0.72, 6.0, 10, scene.hills[0], scene.grass[0], 11 },
-        { 14, 0.86, 5.0, 24, scene.hills[1], scene.grass[1], 37 },
-        { 18, 1.00, 4.0, 44, scene.hills[2], scene.grass[2], 71 },
-    } };
-    for (const Layer& L : layers) {
-        const qreal offset = -lx * L.shift;
-        const int first = int(std::floor((b.left() - offset) / L.block)) - 1;
-        const int last = int(std::ceil((b.right() - offset) / L.block)) + 1;
-        for (int c = first; c <= last; ++c) {
-            // smooth rolling hills: neighbouring columns differ by at most a block or so
-            const qreal n = 0.6 * qSin(c * 0.11 + L.seed) + 0.32 * qSin(c * 0.043 + L.seed * 0.5) + 0.08 * hash(c + L.seed);
-            const int rows = qMax(1, int(std::round((n + 1.0) * 0.5 * L.amp)) + 1);
-            const qreal x = c * L.block + offset;
-            const qreal top = b.top() + b.height() * L.base - rows * L.block - ly * L.shift * 0.2;
-            p.setBrush(L.fill);
-            p.drawRect(QRectF(x, top, L.block + 0.5, b.bottom() - top));
-            p.setBrush(withAlpha(accent, L.grass));
-            p.drawRect(QRectF(x, top, L.block + 0.5, L.block * 0.3));
-            // a pixel of grass hanging over the edge now and then
-            if (hash(c * 3 + L.seed) > 0.2) {
-                p.drawRect(QRectF(x + L.block * 0.25, top + L.block * 0.3, L.block * 0.25, L.block * 0.2));
-            }
-        }
+    orb(0.78, 0.20, b.width() * 0.42, accent, 0.55, 0.0, 22);
+    orb(0.25, 1.00, b.width() * 0.38, sky, 0.28, 2.0, 14);
+    orb(0.55, 0.95, b.width() * 0.45, amethyst, 0.30, 4.0, 30);
+
+    // fine stars, smooth and barely moving
+    p.setPen(Qt::NoPen);
+    for (int i = 0; i < 46; ++i) {
+        const qreal x = b.left() + (0.5 + 0.5 * hash(i * 7 + 1)) * b.width() - lx * 6;
+        const qreal y = b.top() + (0.5 + 0.5 * hash(i * 13 + 5)) * b.height() - ly * 3;
+        const qreal tw = 0.3 + 0.7 * (0.5 + 0.5 * qSin(t * (0.8 + 0.8 * (0.5 + 0.5 * hash(i))) + i));
+        const qreal s = hash(i * 3) > 0.75 ? 1.8 : 1.1;
+        p.setBrush(withAlpha(text, 0.45 * tw));
+        p.drawEllipse(QPointF(x, y), s, s);
     }
 }
 
@@ -477,7 +394,6 @@ void YahuHero::paintEvent(QPaintEvent*)
 
     p.save();
     p.setClipPath(shape);
-    p.setRenderHint(QPainter::Antialiasing, false);  // crisp pixel landscape
     paintLandscape(p, banner, t);
     p.setRenderHint(QPainter::Antialiasing, true);
 
@@ -495,17 +411,15 @@ void YahuHero::paintEvent(QPaintEvent*)
     {
         QLinearGradient veil(banner.topLeft(), banner.topRight());
         // lighter over a sunset, the white text still reads on it
-        veil.setColorAt(0.0, withAlpha(ink, scene.sun ? 0.6 : 0.82));
-        veil.setColorAt(0.5, withAlpha(ink, scene.sun ? 0.15 : 0.35));
+        veil.setColorAt(0.0, withAlpha(ink, 0.7));
+        veil.setColorAt(0.5, withAlpha(ink, 0.2));
         veil.setColorAt(0.75, withAlpha(ink, 0.0));
         p.fillRect(banner, veil);
     }
     p.restore();
 
     // block edges: light on top and left, dark at the bottom and right
-    p.setRenderHint(QPainter::Antialiasing, false);
     blockEdges(p, banner, kRadiusCard + 4, 4.0);
-    p.setRenderHint(QPainter::Antialiasing, true);
 
     // text block
     {

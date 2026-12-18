@@ -30,8 +30,8 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
 
 **Design**
 - Alles in einem Fenster, Dialoge öffnen sich als Overlay
-- Block Design: Pixel Ecken, Knöpfe mit 3D Kante, viele Farben. Themes: Overworld, Black, Night Grass und Ocean
-- Banner mit Sonnenuntergang, Wolken und Gras Hügeln
+- Schwarzes Glas Design, scharf auch auf 4K. Themes: Glass (Standard), Overworld, Black, Night Grass, Ocean
+- Eigene Titelleiste, Neue Instanz ist eine Seite
 
 ---- neue Nachricht ----
 
@@ -124,6 +124,13 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
   - Fix: Neue Instanzen verlieren ihre Mods und Versionen nicht mehr beim Installieren
   - Downloads versuchen es bei Verbindungsproblemen automatisch nochmal
   - Fix: Popups flackern und öffnen sich nicht mehr doppelt
+
+## 📅 Verlauf (Fortsetzung)
+**18.12.2026**
+- **Neues Launcher Design (in Arbeit):**
+  - Schwarz wie Lunar Client, mit Liquid Glass Look: Glas Kanten, weiche Lichter im Hintergrund, alles in voller Bildschirm Auflösung
+  - Eigene Titelleiste statt der Windows Leiste
+  - Dialoge und Neue Instanz bleiben Seiten im Fenster
 
 ## 🔜 Bald
 - Cosmetics Shop mit Umhängen, Flügeln und Hüten
