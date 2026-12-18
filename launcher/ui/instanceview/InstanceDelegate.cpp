@@ -153,12 +153,22 @@ void ListViewDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     card.translate(0, (1.0 - intro) * 18.0 - hover * 3.0);
     const QPointF center = card.center();
 
+    if (fluid && opt.widget) {
+        // a tile of liquid glass; the selected one (gold while playing) glows in its color
+        paintLiquidGlass(*painter, card, kRadius + 8, opt.widget, 0.20 - 0.08 * hover, selected || running ? tone : QColor(), true);
+        if (selected || running) {
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(withAlpha(tone, 0.16));
+            painter->drawPath(rounded(card, kRadius + 8));
+        }
+    } else {
     painter->setPen(Qt::NoPen);
     painter->setBrush(mix(raised, raisedHi, qMax(hover, selected ? 1.0 : 0.0)));
     painter->drawPath(rounded(card, kRadius));
     painter->setRenderHint(QPainter::Antialiasing, false);
     blockEdges(*painter, card, kRadius, 2.0, 0.8);
-    if (selected || running) {
+    }
+    if (!fluid && (selected || running)) {
         // a frame in the accent (gold while playing), inside the card so the grid stays calm
         const qreal w = 2.0;
         QPainterPath frame = rounded(card, kRadius) - rounded(card.adjusted(w, w, -w, -w), kRadius - w);
@@ -173,6 +183,13 @@ void ListViewDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     {
         const qreal pad = 8.0;
         const QRectF slot(center.x() - kIconSize / 2.0 - pad, card.top() + kPadTop - pad, kIconSize + pad * 2, kIconSize + pad * 2);
+        if (fluid) {
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(withAlpha(Qt::black, 0.22));
+            painter->drawRoundedRect(slot, 14, 14);
+            const QRectF iconBox(center.x() - kIconSize / 2.0, card.top() + kPadTop, kIconSize, kIconSize);
+            opt.icon.paint(painter, iconBox.toRect(), Qt::AlignCenter, mode, state);
+        } else {
         painter->setBrush(mix(ink, selected ? tone : ink, 0.12));
         painter->drawRect(slot);
         painter->fillRect(QRectF(slot.left(), slot.top(), slot.width(), 2), withAlpha(Qt::black, 0.45));
@@ -182,6 +199,7 @@ void ListViewDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
         painter->setRenderHint(QPainter::Antialiasing, true);
         const QRectF iconBox(center.x() - kIconSize / 2.0, card.top() + kPadTop, kIconSize, kIconSize);
         opt.icon.paint(painter, iconBox.toRect(), Qt::AlignCenter, mode, state);
+        }
     }
 
     // name

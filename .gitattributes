@@ -1,2 +1,7 @@
 *.pem -crlf
 **/testdata/** -text -diff
+
+# shell scripts must keep LF, even when committed from Windows
+gradlew text eol=lf
+*.sh text eol=lf
+PKGBUILD text eol=lf

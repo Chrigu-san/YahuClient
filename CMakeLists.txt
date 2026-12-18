@@ -185,8 +185,8 @@ set(Launcher_LEGACY_FMLLIBS_BASE_URL "https://files.prismlauncher.org/fmllibs/" 
 
 ######## Set version numbers ########
 set(Launcher_VERSION_MAJOR 0)
-set(Launcher_VERSION_MINOR 1)
-set(Launcher_VERSION_PATCH 9)
+set(Launcher_VERSION_MINOR 2)
+set(Launcher_VERSION_PATCH 0)
 
 set(Launcher_VERSION_NAME "${Launcher_VERSION_MAJOR}.${Launcher_VERSION_MINOR}.${Launcher_VERSION_PATCH}")
 set(Launcher_VERSION_NAME4 "${Launcher_VERSION_MAJOR}.${Launcher_VERSION_MINOR}.${Launcher_VERSION_PATCH}.0")
@@ -494,6 +494,9 @@ elseif(UNIX)
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${Launcher_MIMEInfo} DESTINATION ${KDE_INSTALL_MIMEDIR})
 
     install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/launcher/qtlogging.ini" DESTINATION "share/${Launcher_Name}")
+
+    # The Yahu mod (mod/, built with Gradle first); YahuMods::bundledJar() looks for it here on Linux
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/mod/build/libs/yahu-mod.jar" DESTINATION "share/${Launcher_Name}/mods" OPTIONAL)
 
     set(PLUGIN_DEST_DIR "plugins")
     set(BUNDLE_DEST_DIR ".")

@@ -26,9 +26,12 @@ own account.
   makes a profile from any instance, exports it to a `.yahuprofile` file and imports one from a friend.
 - **HUD in the game:** The **HUD** page of the Yahu menu has FPS, CPS, ping, coordinates, direction, speed, clock, memory, server, keystrokes, armor status and potion effects as widgets. Move them with **Move widgets...** (drag; right click removes), set size, color, background and shadow for each. Also auto sprint, toggle sneak, zoom (hold **C**), freelook (hold **V**, look around without turning) and fullbright (key **B**). More widgets: combo, item counter, day counter, biome. In singleplayer the game pauses while the Yahu menu is open.
 - **Packs in the game:** The **Packs** page of the Yahu menu (Right Shift) finds resource packs and shaders on Modrinth and installs them with one click into the instance you are playing.
-- **Setup steps for a new instance:** The new-instance dialog is short (name and version; group and folder sit behind
-  "Advanced options"). For an instance made from scratch, a wizard follows: mods, resource packs, shaders (one-click
-  downloads from Modrinth, with dependencies) and the settings profile, each step can be skipped.
+- **Fluid Glass look:** A dark, Lunar-like window with floating glass panes and violet highlights, sharp on 4K, with its
+  own title bar (just minimize and close). *Black* is the other choice under *Settings > General > Theme*.
+- **New instance on one page:** Name, version, mod loader (Fabric, Quilt, Forge, NeoForge or none), Yahu mods and the
+  settings profile. Search any mod (Modrinth and CurseForge together, only what fits the version and loader) and add it
+  with one click; dependencies come along and everything is downloaded before the page closes. A modpack file can be
+  imported from the same page; "More options" opens the full dialog. Java is always picked and downloaded automatically.
 - **In-game Yahu menu:** In Fabric instances for Minecraft 26.3 (with Fabric API), the launcher adds the small Yahu mod.
   It turns Minecraft's menus into glass buttons with real rain running down them, leaning towards the cursor, over the 1.18 panorama in black and white, with its own Yahu logo (own crisp font, glass
   buttons, fields and lists), and gives the main menu a new centered layout: the logo, a short column of slim buttons,

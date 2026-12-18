@@ -296,8 +296,14 @@ void YahuSidebar::paintEvent(QPaintEvent*)
     const qreal t = m_clock.elapsed() / 1000.0;
 
     // rail with a hairline on the right
-    p.fillRect(rect(), surface);
-    p.fillRect(QRectF(width() - 1, 0, 1, height()), line);
+    if (fluid) {
+        // a floating pane of liquid glass over the aurora
+        paintAurora(p, rect(), this);
+        paintLiquidGlass(p, QRectF(8, 6, width() - 12, height() - 14), 24, this, 0.26);
+    } else {
+        p.fillRect(rect(), withAlpha(surface, 0.55));
+        p.fillRect(QRectF(width() - 1, 0, 1, height()), withAlpha(Qt::white, 0.06));
+    }
 
     // logo, with a faint grass glow behind it
     {
@@ -312,21 +318,22 @@ void YahuSidebar::paintEvent(QPaintEvent*)
     }
 
     // separator between the pages and the rest
-    p.fillRect(QRectF(22, kTop - 14, kWidth - 44, 1), line);
+    p.fillRect(QRectF(22, kTop - 14, kWidth - 44, 1), fluid ? withAlpha(Qt::white, 0.14) : line);
 
     // the gliding hover tile
     if (m_slabAlpha > 0.01 && m_slabY >= 0) {
         const QRectF slab((kWidth - kTile) / 2.0, m_slabY, kTile, kItemHeight - 6);
         p.setPen(Qt::NoPen);
-        p.setBrush(withAlpha(m_hovered >= 0 ? mix(raised, blockColor(m_hovered), 0.14) : raised, m_slabAlpha));
-        p.drawPath(rounded(slab, 12));
+        p.setBrush(fluid ? withAlpha(Qt::white, 0.09 * m_slabAlpha)
+                         : withAlpha(m_hovered >= 0 ? mix(raised, blockColor(m_hovered), 0.14) : raised, m_slabAlpha));
+        p.drawPath(rounded(slab, fluid ? 16 : 12));
     }
 
     // every entry has its own block color: the icon wears it, the active one sits on a block of it
     const auto colorOf = [](int index) { return blockColor(index); };
 
     // the active-page marker: a block of the page's color hugging the left edge
-    if (m_activePage >= 0 && m_markerY >= 0) {
+    if (!fluid && m_activePage >= 0 && m_markerY >= 0) {
         const QColor c = colorOf(m_activePage);
         p.setPen(Qt::NoPen);
         p.setBrush(c);
@@ -345,7 +352,13 @@ void YahuSidebar::paintEvent(QPaintEvent*)
         const bool enabled = !item.action || item.action->isEnabled();
         const QColor color = colorOf(i);
 
-        if (active) {
+        if (active && fluid) {
+            // the selected page: a small glass lens lit in the accent
+            p.setPen(Qt::NoPen);
+            p.setBrush(withAlpha(color, 0.30));
+            p.drawPath(rounded(r, 16));
+            paintLiquidGlass(p, r, 16, this, 0.0, color, false);
+        } else if (active) {
             p.setPen(Qt::NoPen);
             p.setBrush(mix(raisedHi, color, 0.28));
             p.drawPath(rounded(r, 12));
@@ -364,7 +377,8 @@ void YahuSidebar::paintEvent(QPaintEvent*)
             QPixmap pm = QIcon::fromTheme(item.iconName).pixmap(iconRect.size(), devicePixelRatioF());
             QPainter tint(&pm);
             tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
-            tint.fillRect(pm.rect(), active ? mix(color, Qt::white, 0.25) : mix(color, muted, 0.12 - 0.12 * item.hover));
+            tint.fillRect(pm.rect(), fluid ? (active ? QColor(Qt::white) : mix(withAlpha(text, 0.75), text, item.hover))
+                                           : (active ? mix(color, Qt::white, 0.25) : mix(color, muted, 0.12 - 0.12 * item.hover)));
             tint.end();
             p.drawPixmap(iconRect, pm);
         } else {
@@ -409,7 +423,7 @@ void YahuSidebar::paintEvent(QPaintEvent*)
         p.drawPath(rounded(r.adjusted(-4, -4, 4, 4), 14));
 
         p.setPen(Qt::NoPen);
-        p.setBrush(raised);
+        p.setBrush(fluid ? withAlpha(Qt::black, 0.25) : raised);
         p.drawPath(rounded(r, 11));
         p.save();
         p.setClipPath(rounded(r, 11));
@@ -424,7 +438,7 @@ void YahuSidebar::paintEvent(QPaintEvent*)
         // status dot, bottom right, breathing
         const qreal pulse = 0.5 + 0.5 * qSin(t * kTau / 2.4);
         const QPointF dot(r.right() - 1, r.bottom() - 1);
-        p.setBrush(surface);
+        p.setBrush(fluid ? QColor(0x14, 0x10, 0x2C) : surface);
         p.drawEllipse(dot, 7, 7);
         p.setBrush(withAlpha(statusColor, 0.25 * pulse));
         p.drawEllipse(dot, 6.5, 6.5);

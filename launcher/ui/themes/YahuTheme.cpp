@@ -331,7 +331,117 @@ QListWidget#yahuServerList { background: transparent; border: none; padding: 0px
 QLabel { background: transparent; }
 QLabel:disabled { color: @faint; }
 )QSS");
+    // MSVC caps a single string literal at 16 KB, so the glass layer is a second one
+    qss += QStringLiteral(R"QSS(
+/* ---- Glass: the clean look on top of everything above (later rules win). Hairlines of white, soft radii, see-through fills
+   that work on the black window and on Fluid Glass alike. ---- */
+QPushButton {
+    background: rgba(255,255,255,0.07); color: @text; border: 1px solid rgba(255,255,255,0.11); border-radius: 9px;
+    padding: 7px 16px; font-weight: 600;
+}
+QPushButton:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.20); }
+QPushButton:pressed { background: rgba(255,255,255,0.05); padding-top: 7px; border-bottom-width: 1px; }
+QPushButton:disabled { color: @faint; background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.06); }
+QPushButton:checked { background: rgba(255,255,255,0.14); border-color: @accent; }
+QPushButton:default { background: @accent; color: #ffffff; border: 1px solid @accentHi; }
+QPushButton:default:hover { background: @accentHi; }
+QPushButton:default:pressed { background: @accentLo; padding-top: 7px; }
+QPushButton:default:disabled { background: rgba(255,255,255,0.06); color: @faint; border-color: rgba(255,255,255,0.08); }
+QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QKeySequenceEdit {
+    background: rgba(0,0,0,0.28); color: @text; border: 1px solid rgba(255,255,255,0.10); border-radius: 9px;
+    padding: 7px 10px; selection-background-color: @accent; selection-color: #ffffff;
+}
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: @accent; }
+QComboBox {
+    background: rgba(255,255,255,0.07); color: @text; border: 1px solid rgba(255,255,255,0.11); border-radius: 9px;
+    padding: 6px 12px;
+}
+QComboBox:hover { background: rgba(255,255,255,0.12); }
+QComboBox QAbstractItemView {
+    background: @surface; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 4px;
+    selection-background-color: rgba(255,255,255,0.10); selection-color: @text;
+}
+QListView, QTreeView, QTableView, QListWidget, QTreeWidget, QTableWidget {
+    background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
+    alternate-background-color: rgba(255,255,255,0.02); selection-background-color: rgba(255,255,255,0.10); selection-color: @text;
+}
+QHeaderView::section {
+    background: transparent; color: @muted; border: none; border-bottom: 1px solid rgba(255,255,255,0.08); padding: 7px 10px;
+}
+QTabWidget::pane { border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; background: rgba(255,255,255,0.03); }
+QGroupBox { border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; background: rgba(255,255,255,0.03); }
+QCheckBox::indicator, QRadioButton::indicator, QListView::indicator, QTreeView::indicator {
+    width: 16px; height: 16px; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.25); border-radius: 5px;
+}
+QRadioButton::indicator { border-radius: 8px; }
+QCheckBox::indicator:checked, QRadioButton::indicator:checked, QListView::indicator:checked, QTreeView::indicator:checked {
+    background: @accent; border-color: @accentHi; image: url(:/yahu/check.svg);
+}
+QRadioButton::indicator:checked { image: none; border: 4px solid @accent; background: #ffffff; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 3px 2px; border: none; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px 3px; border: none; }
+QScrollBar::handle:vertical { background: rgba(255,255,255,0.16); border: none; border-radius: 3px; min-height: 32px; }
+QScrollBar::handle:horizontal { background: rgba(255,255,255,0.16); border: none; border-radius: 3px; min-width: 32px; }
+QScrollBar::handle:hover { background: rgba(255,255,255,0.30); }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0px; height: 0px; border: none; background: transparent; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+QMenu { background: @surface; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 6px; }
+QMenu::item { padding: 7px 26px 7px 12px; border-radius: 7px; border-left: none; }
+QMenu::item:selected { background: rgba(255,255,255,0.10); border-left: none; }
+QToolTip { background: @surface; color: @text; border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 6px 9px; }
+QProgressBar {
+    background: rgba(255,255,255,0.08); border: none; border-radius: 5px; color: @text; text-align: center; min-height: 10px;
+}
+QProgressBar::chunk { background: @accent; border-radius: 5px; }
+)QSS");
 
+    if (fluid) {
+        // Liquid Glass controls: clear pills with a bright top edge (light from above) and a vivid accent gradient for the main
+        // button; inputs sit a little sunk into the glass
+        qss += QStringLiteral(R"QSS(
+QPushButton {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255,255,255,0.20), stop:1 rgba(255,255,255,0.07));
+    border: 1px solid rgba(255,255,255,0.08); border-top-color: rgba(255,255,255,0.20); border-bottom-color: rgba(255,255,255,0.10);
+    border-radius: 14px; padding: 8px 18px; color: #ffffff;
+}
+QPushButton:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255,255,255,0.28), stop:1 rgba(255,255,255,0.12));
+    border-top-color: rgba(255,255,255,0.28);
+}
+QPushButton:pressed { background: rgba(255,255,255,0.08); border-top-color: rgba(255,255,255,0.25); }
+QPushButton:default {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #B794FF, stop:0.5 #8B5CF6, stop:1 #6D28D9);
+    border: 1px solid rgba(255,255,255,0.14); border-top-color: rgba(255,255,255,0.32); color: #ffffff;
+}
+QPushButton:default:hover { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #C7A8FF, stop:0.5 #9F75FF, stop:1 #7C3AED); }
+QPushButton:default:pressed { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #9A74F0, stop:1 #5B21B6); }
+QPushButton:default:disabled, QPushButton:disabled { background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.35); border-color: rgba(255,255,255,0.08); }
+QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {
+    background: rgba(10,6,30,0.35); border: 1px solid rgba(255,255,255,0.07); border-top-color: rgba(0,0,0,0.35);
+    border-bottom-color: rgba(255,255,255,0.10); border-radius: 12px; color: #ffffff;
+}
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QComboBox:focus { border: 1px solid #A78BFA; }
+QListView, QTreeView, QTableView, QListWidget, QTreeWidget, QTableWidget, QTabWidget::pane, QGroupBox {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); border-top-color: rgba(255,255,255,0.12);
+    border-radius: 16px;
+}
+QCheckBox::indicator:checked, QListView::indicator:checked, QTreeView::indicator:checked {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #B794FF, stop:1 #7C3AED); border-color: rgba(255,255,255,0.25);
+}
+QMenu, QComboBox QAbstractItemView, QToolTip { background: #14111F; border: 1px solid rgba(255,255,255,0.10); }
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal { background: rgba(255,255,255,0.28); }
+QPushButton#yahuChoice {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255,255,255,0.14), stop:1 rgba(255,255,255,0.04));
+    border: 1px solid rgba(255,255,255,0.07); border-top-color: rgba(255,255,255,0.18); border-radius: 18px;
+}
+QPushButton#yahuChoice:hover { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255,255,255,0.22), stop:1 rgba(255,255,255,0.08)); }
+QPushButton#yahuChoice:checked {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(167,139,250,0.45), stop:1 rgba(109,40,217,0.40));
+    border: 1px solid rgba(183,148,255,0.45); border-top-color: rgba(255,255,255,0.30);
+}
+QPushButton#yahuMore { background: transparent; border: none; }
+)QSS");
+    }
     // longer names first, so "@accentHi" isn't read as "@accent" + "Hi"
     const QList<std::pair<QString, QColor>> tokens = {
         { "@raisedHi", raisedHi },  { "@raised", raised },        { "@surface", surface },    { "@lineHi", lineHi },

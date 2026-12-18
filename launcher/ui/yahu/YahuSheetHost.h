@@ -54,6 +54,7 @@ class YahuSheetHost : public QObject {
         QSize natural;
         qreal enter = 1.0;  // 0 -> 1 while appearing
         QWidget* closeButton = nullptr;
+        QWidget* titleBar = nullptr;  // a copy of the launcher's title bar, drawn on top of the sheet
         QPixmap backdrop;  // the launcher as it looked when a card opened, drawn dimmed behind it
         QPointer<QVariantAnimation> anim;  // the running entrance, so a second one never fights it
         bool entered = false;  // has appeared once and not been closed since (a minimize and restore must not replay it)

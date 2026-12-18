@@ -60,7 +60,18 @@ QString reasonToSkip(const QString& minecraftVersion, bool hasFabricLoader, cons
 
 QString bundledJar()
 {
-    return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("mods/") + kJarName);
+    const QDir appDir(QCoreApplication::applicationDirPath());
+    const QString nextToBinary = appDir.filePath(QStringLiteral("mods/") + kJarName);
+#if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD) || defined(Q_OS_OPENBSD)
+    // Linux installs put the binary in <prefix>/bin and the jar in <prefix>/share/YahuClient/mods (see CMakeLists.txt)
+    if (!QFile::exists(nextToBinary)) {
+        const QString shared = appDir.filePath(QStringLiteral("../share/YahuClient/mods/") + kJarName);
+        if (QFile::exists(shared)) {
+            return QDir::cleanPath(shared);
+        }
+    }
+#endif
+    return nextToBinary;
 }
 
 QString install(MinecraftInstance* instance, const QString& bundled)

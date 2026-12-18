@@ -188,7 +188,7 @@ void MinecraftInstance::loadSpecificSettings()
     // Java Settings
     auto locationOverride = m_settings->registerSetting("OverrideJavaLocation", false);
     auto argsOverride = m_settings->registerSetting("OverrideJavaArgs", false);
-    m_settings->registerSetting("AutomaticJava", false);
+    m_settings->registerSetting("AutomaticJava", true);  // Yahu: Java is always automatic
     m_settings->registerSetting("UseLatestMinecraftVersion", false);
     m_settings->registerSetting("UseLatestMinecraftVersionType", "release");
     // the shared settings profile this instance uses, empty for its own settings (see minecraft/SettingsProfiles.h)

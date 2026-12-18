@@ -1,5 +1,44 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <path d="M40 8 H216 L248 40 V216 L216 248 H40 L8 216 V40 Z" fill="#121A14" stroke="#34483A" stroke-width="3"/>
-  <rect x="58" y="54" width="20" height="20" fill="#5BE36B"/><rect x="178" y="54" width="20" height="20" fill="#86F293"/><rect x="58" y="74" width="20" height="20" fill="#5BE36B"/><rect x="78" y="74" width="20" height="20" fill="#5BE36B"/><rect x="158" y="74" width="20" height="20" fill="#86F293"/><rect x="178" y="74" width="20" height="20" fill="#86F293"/><rect x="78" y="94" width="20" height="20" fill="#5BE36B"/><rect x="98" y="94" width="20" height="20" fill="#5BE36B"/><rect x="138" y="94" width="20" height="20" fill="#86F293"/><rect x="158" y="94" width="20" height="20" fill="#86F293"/><rect x="98" y="114" width="20" height="20" fill="#5BE36B"/><rect x="118" y="114" width="20" height="20" fill="#5BE36B"/><rect x="138" y="114" width="20" height="20" fill="#5BE36B"/><rect x="118" y="134" width="20" height="20" fill="#3DB34C"/><rect x="118" y="154" width="20" height="20" fill="#3DB34C"/><rect x="118" y="174" width="20" height="20" fill="#3DB34C"/>
-  <rect x="166" y="174" width="20" height="20" fill="#FFC94A"/>
+  <defs>
+    <linearGradient id="bg" x1="8" y1="8" x2="248" y2="248" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1E1538"/><stop offset="0.55" stop-color="#0D0A18"/><stop offset="1" stop-color="#060509"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="128" cy="118" r="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8B5CF6" stop-opacity="0.55"/><stop offset="0.6" stop-color="#6D28D9" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#6D28D9" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sheen" x1="0" y1="8" x2="0" y2="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="y" x1="0" y1="54" x2="0" y2="194" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="0.45" stop-color="#DCCBFF"/><stop offset="1" stop-color="#9B6BFF"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="8" y1="8" x2="248" y2="248" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.30"/><stop offset="0.3" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="0.7" stop-color="#FFFFFF" stop-opacity="0.05"/><stop offset="1" stop-color="#B794FF" stop-opacity="0.30"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#bg)"/>
+  <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#glow)"/>
+  <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#sheen)"/>
+  <g fill="url(#y)">
+    <rect x="58" y="54" width="20" height="20"/>
+    <rect x="178" y="54" width="20" height="20"/>
+    <rect x="58" y="74" width="20" height="20"/>
+    <rect x="78" y="74" width="20" height="20"/>
+    <rect x="158" y="74" width="20" height="20"/>
+    <rect x="178" y="74" width="20" height="20"/>
+    <rect x="78" y="94" width="20" height="20"/>
+    <rect x="98" y="94" width="20" height="20"/>
+    <rect x="138" y="94" width="20" height="20"/>
+    <rect x="158" y="94" width="20" height="20"/>
+    <rect x="98" y="114" width="20" height="20"/>
+    <rect x="118" y="114" width="20" height="20"/>
+    <rect x="138" y="114" width="20" height="20"/>
+    <rect x="118" y="134" width="20" height="20"/>
+    <rect x="118" y="154" width="20" height="20"/>
+    <rect x="118" y="174" width="20" height="20"/>
+  </g>
+  <rect x="166" y="174" width="20" height="20" rx="10" fill="#C4B5FD"/>
+  <rect x="9.5" y="9.5" width="237" height="237" rx="56.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
 </svg>
