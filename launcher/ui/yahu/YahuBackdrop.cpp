@@ -17,6 +17,7 @@
 
 #include "YahuBackdrop.h"
 
+#include <QEvent>
 #include <QPainter>
 
 #include "YahuStyle.h"
@@ -26,6 +27,10 @@ using namespace YahuStyle;
 YahuBackdrop::YahuBackdrop(QWidget* parent) : QWidget(parent)
 {
     setAttribute(Qt::WA_OpaquePaintEvent, true);
+    if (fluid && parent) {
+        // the frosted wallpaper must line up with the desktop, so it is drawn again whenever the window moves
+        parent->window()->installEventFilter(this);
+    }
 }
 
 void YahuBackdrop::paintEvent(QPaintEvent*)
@@ -37,7 +42,7 @@ void YahuBackdrop::paintEvent(QPaintEvent*)
         // drawn at the screen's real resolution, so the gradients stay smooth and crisp on 4K / high-DPI screens
         m_wall = QPixmap(px);
         m_wall.setDevicePixelRatio(dpr);
-        m_wall.fill(ink);
+        m_wall.fill(fluid ? QColor(Qt::transparent) : ink);
         QPainter w(&m_wall);
         w.setRenderHint(QPainter::Antialiasing, true);
         const QRectF r(rect());
@@ -50,14 +55,26 @@ void YahuBackdrop::paintEvent(QPaintEvent*)
             g.setColorAt(1.0, withAlpha(color, 0.0));
             w.fillRect(r, g);
         };
-        glow(QPointF(r.width() * 0.82, r.height() * 0.05), r.width() * 0.55, accent, 0.20);
-        glow(QPointF(r.width() * 0.12, r.height() * 0.95), r.width() * 0.50, sky, 0.10);
-        glow(QPointF(r.width() * 0.55, r.height() * 1.05), r.width() * 0.60, amethyst, 0.12);
+        const qreal k = fluid ? 0.35 : 1.0;
+        glow(QPointF(r.width() * 0.82, r.height() * 0.05), r.width() * 0.55, accent, 0.20 * k);
+        glow(QPointF(r.width() * 0.12, r.height() * 0.95), r.width() * 0.50, sky, 0.10 * k);
+        glow(QPointF(r.width() * 0.55, r.height() * 1.05), r.width() * 0.60, amethyst, 0.12 * k);
         // a whisper of grain-free vignette so the corners fall away
         QRadialGradient vignette(r.center(), qMax(r.width(), r.height()) * 0.75);
         vignette.setColorAt(0.6, withAlpha(Qt::black, 0.0));
-        vignette.setColorAt(1.0, withAlpha(Qt::black, 0.45));
+        vignette.setColorAt(1.0, withAlpha(Qt::black, fluid ? 0.25 : 0.45));
         w.fillRect(r, vignette);
     }
+    if (fluid) {
+        paintGlass(p, rect(), this);
+    }
     p.drawPixmap(0, 0, m_wall);
+}
+
+bool YahuBackdrop::eventFilter(QObject* watched, QEvent* event)
+{
+    if (event->type() == QEvent::Move || event->type() == QEvent::ScreenChangeInternal || event->type() == QEvent::WindowActivate) {
+        update();
+    }
+    return QWidget::eventFilter(watched, event);
 }

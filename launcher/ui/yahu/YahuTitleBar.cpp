@@ -41,7 +41,7 @@ YahuTitleBar::YahuTitleBar(QWidget* window, QWidget* parent) : QWidget(parent ? 
 bool YahuTitleBar::eventFilter(QObject* watched, QEvent* event)
 {
     if (watched == m_window && (event->type() == QEvent::WindowStateChange || event->type() == QEvent::WindowTitleChange ||
-                                event->type() == QEvent::ActivationChange)) {
+                                event->type() == QEvent::ActivationChange || event->type() == QEvent::Move)) {
         update();
     }
     return QWidget::eventFilter(watched, event);
@@ -133,8 +133,14 @@ void YahuTitleBar::paintEvent(QPaintEvent*)
     p.setRenderHint(QPainter::Antialiasing, true);
 
     // a pane of black glass over the backdrop, with a hairline below
-    p.fillRect(rect(), withAlpha(Qt::black, 0.42));
-    p.fillRect(QRectF(0, height() - 1, width(), 1), withAlpha(Qt::white, 0.06));
+    if (fluid) {
+        // the bar is the same glass as the window, a touch darker, with a fine light edge below
+        paintGlass(p, rect(), this, 0.55);
+        p.fillRect(QRectF(0, height() - 1, width(), 1), withAlpha(Qt::white, 0.09));
+    } else {
+        p.fillRect(rect(), withAlpha(Qt::black, 0.42));
+        p.fillRect(QRectF(0, height() - 1, width(), 1), withAlpha(Qt::white, 0.06));
+    }
 
     QIcon(QStringLiteral(":/yahu/logo.svg")).paint(&p, QRect(14, (height() - 20) / 2, 20, 20));
     QFont f = font();
@@ -149,8 +155,11 @@ void YahuTitleBar::paintEvent(QPaintEvent*)
         const QRect r = buttonRect(b);
         const bool hot = m_hover == b;
         if (hot) {
-            const QColor fill = b == Close ? QColor(0xE8, 0x3A, 0x4A, m_down == b ? 255 : 235) : withAlpha(Qt::white, m_down == b ? 0.14 : 0.09);
-            p.fillRect(r, fill);
+            // rounded pills, like the window controls on a Mac, instead of hard blocks
+            const QColor fill = b == Close ? QColor(0xE8, 0x3A, 0x4A, m_down == b ? 255 : 230) : withAlpha(Qt::white, m_down == b ? 0.18 : 0.11);
+            p.setPen(Qt::NoPen);
+            p.setBrush(fill);
+            p.drawRoundedRect(QRectF(r).adjusted(5, 6, -5, -6), 8, 8);
         }
         p.setPen(QPen(hot && b == Close ? QColor(Qt::white) : withAlpha(text, hot ? 1.0 : 0.72), 1.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);

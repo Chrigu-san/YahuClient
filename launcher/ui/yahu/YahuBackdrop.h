@@ -29,6 +29,7 @@ class YahuBackdrop : public QWidget {
 
    protected:
     void paintEvent(QPaintEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
    private:
     QPixmap m_wall;  // drawn once per size

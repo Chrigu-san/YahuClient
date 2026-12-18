@@ -122,9 +122,10 @@ void YahuSheetHost::adopt(QWidget* w)
     close->setAutoRaise(true);
     close->setFocusPolicy(Qt::NoFocus);
     close->setToolTip(tr("Close (Esc)"));
-    close->setStyleSheet(QStringLiteral("QToolButton { color: %1; background: %2; border: 1px solid %3; padding: 6px 12px; font-weight: 700; }"
-                                        "QToolButton:hover { color: %4; border-color: %5; background: %6; }")
-                             .arg(muted.name(), raised.name(), line.name(), text.name(), accent.name(), raisedHi.name()));
+    close->setStyleSheet(QStringLiteral("QToolButton { color: %1; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12);"
+                                        " border-radius: 9px; padding: 6px 12px; font-weight: 600; }"
+                                        "QToolButton:hover { color: %2; background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.22); }")
+                             .arg(muted.name(), text.name()));
     connect(close, &QToolButton::clicked, w, &QWidget::close);
     m_sheets[w].closeButton = close;
     if (m_window->property("yahuTitleBarHeight").toInt() > 0) {
@@ -215,7 +216,7 @@ void YahuSheetHost::appear(QWidget* w)
     if (!sheet.natural.isValid()) {
         // what the content really needs, never less than what the window chose for itself before we got it
         sheet.natural = contentNeed(w).expandedTo(w->size()).expandedTo(w->minimumSizeHint());
-        sheet.page = qobject_cast<QMainWindow*>(w) || w->inherits("PageDialog") || w->inherits("NewInstanceDialog") ||
+        sheet.page = qobject_cast<QMainWindow*>(w) || w->inherits("PageDialog") || w->inherits("NewInstanceDialog") || w->inherits("YahuCreateDialog") ||
                      w->inherits("ResourceDownloadDialog") || sheet.natural.width() > area.width() * 0.62 ||
                      sheet.natural.height() > area.height() * 0.72;
     }
@@ -262,7 +263,11 @@ void YahuSheetHost::paintChrome(QWidget* w)
 
     if (sheet.page) {
         const int bar = m_window->property("yahuTitleBarHeight").toInt();
-        p.fillRect(r, ink);
+        if (fluid) {
+            paintGlass(p, r, w, 0.55);  // pages are frosted glass too
+        } else {
+            p.fillRect(r, ink);
+        }
         p.setPen(QPen(withAlpha(Qt::white, 0.06), 1.0));
         p.drawLine(QPointF(0, bar + kPageHeader + slide + 0.5), QPointF(r.width(), bar + kPageHeader + slide + 0.5));
         p.fillRect(QRectF(28, bar + kPageHeader + slide - 1, 52, 2), accent);
@@ -286,7 +291,14 @@ void YahuSheetHost::paintChrome(QWidget* w)
         p.setBrush(withAlpha(Qt::black, 0.06));
         p.drawPath(rounded(card.adjusted(-i * 2, -i * 2 + 6, i * 2, i * 2 + 6), kRadiusCard + 2 + i * 2));
     }
-    p.fillPath(shape, mix(surface, Qt::black, 0.15));
+    if (fluid) {
+        p.save();
+        p.setClipPath(shape);
+        paintGlass(p, card.toAlignedRect(), w, 0.5);
+        p.restore();
+    } else {
+        p.fillPath(shape, mix(surface, Qt::black, 0.15));
+    }
     blockEdges(p, card, kRadiusCard + 2, 1.0, 1.0);
     // a short accent line at the top
     p.setPen(Qt::NoPen);
@@ -310,6 +322,9 @@ bool YahuSheetHost::eventFilter(QObject* watched, QEvent* event)
                         updateCard(it.key());
                     }
                     place(it.key());
+                    if (fluid) {
+                        it.key()->update();  // the frosted wallpaper behind a page has to follow the window
+                    }
                 }
             }
         }

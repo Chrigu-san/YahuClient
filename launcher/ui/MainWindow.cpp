@@ -124,6 +124,10 @@
 #include "ui/yahu/YahuHero.h"
 #include "ui/yahu/YahuSheetHost.h"
 #include "ui/yahu/YahuSidebar.h"
+#include "ui/yahu/YahuStyle.h"
+#include "minecraft/SettingsProfiles.h"
+#include "minecraft/YahuMods.h"
+#include "ui/yahu/YahuCreateDialog.h"
 #include "ui/yahu/YahuTitleBar.h"
 
 #include "minecraft/PackProfile.h"
@@ -1011,6 +1015,49 @@ void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& e
 
     if (groupName.isEmpty()) {
         groupName = APPLICATION->settings()->get("LastUsedGroupForNewInstance").toString();
+    }
+
+    // the easy way first: name, version, Yahu mods, settings profile. Imports (a URL or file) go straight to the full dialog.
+    if (url.isEmpty() && extra_info.isEmpty()) {
+        YahuCreateDialog easy(this);
+        if (easy.exec() == QDialog::Accepted) {
+            InstanceTask* task = easy.extractTask();
+            if (!task) {
+                return;
+            }
+            task->setGroup(groupName);
+            const QString profile = easy.profile();
+            const bool yahuMods = easy.wantsYahuMods();
+            APPLICATION->settings()->set("YahuLastProfile", profile);
+            QSet<QString> before;
+            for (int i = 0; i < APPLICATION->instances()->count(); i++) {
+                before.insert(APPLICATION->instances()->at(i)->id());
+            }
+            instanceFromInstanceTask(task);
+            for (int i = 0; i < APPLICATION->instances()->count(); i++) {
+                auto* mc = dynamic_cast<MinecraftInstance*>(APPLICATION->instances()->at(i));
+                if (!mc || before.contains(mc->id())) {
+                    continue;
+                }
+                if (!profile.isEmpty()) {
+                    mc->settings()->set(SettingsProfiles::kSetting, profile);
+                }
+                if (yahuMods) {
+                    const QString error = YahuCreateDialog::installFabricApi(mc->modsRoot(), YahuMods::kMinecraftPrefix);
+                    if (!error.isEmpty()) {
+                        CustomMessageBox::selectable(this, tr("Yahu mods"),
+                                                     tr("%1\n\nThe instance was made; add Fabric API from its Mods page to use the Yahu mods.").arg(error),
+                                                     QMessageBox::Warning)
+                            ->show();
+                    }
+                }
+                break;
+            }
+            return;
+        }
+        if (!easy.wantsMoreOptions()) {
+            return;
+        }
     }
 
     NewInstanceDialog newInstDlg(groupName, url, extra_info, this);

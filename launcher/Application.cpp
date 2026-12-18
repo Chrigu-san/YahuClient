@@ -654,7 +654,8 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         // Theming
         m_settings->registerSetting("IconTheme", QString());
         m_settings->registerSetting("ApplicationTheme", QString());
-        m_settings->registerSetting("YahuPalette", QStringLiteral("glass"));
+        m_settings->registerSetting("YahuPalette", QStringLiteral("fluid"));
+        m_settings->registerSetting("YahuLastProfile", QString());
         m_settings->registerSetting("BackgroundCat", QString("kitteh"));
 
         // Remembered state
@@ -1247,6 +1248,12 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
 
 bool Application::createSetupWizard()
 {
+    // Yahu Client never asks about Java: the right version is picked and downloaded for every instance by itself
+    if (BuildConfig.JAVA_DOWNLOADER_ENABLED) {
+        settings()->set("AutomaticJavaSwitch", true);
+        settings()->set("AutomaticJavaDownload", true);
+        settings()->set("UserAskedAboutAutomaticJavaDownload", true);
+    }
     bool javaRequired = [this]() {
         if (BuildConfig.JAVA_DOWNLOADER_ENABLED && settings()->get("AutomaticJavaDownload").toBool()) {
             return false;

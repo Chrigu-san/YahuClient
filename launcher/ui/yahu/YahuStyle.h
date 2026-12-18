@@ -72,6 +72,14 @@ struct Scene {
 };
 inline Scene scene;
 
+// Fluid Glass: the window looks like frosted glass over the desktop. Set by applyPalette() for the "fluid" palette.
+inline bool fluid = false;
+// Paints the frosted glass for `target` (in w's coordinates): the desktop wallpaper exactly behind it, heavily blurred,
+// at the screen's full pixel resolution, so it lines up with the real desktop like Windows' own Mica. Darken on top as needed.
+// `depth` darkens it (0 clear, 1 black); a violet-to-blue sheen in screen space keeps neighbouring panes seamless, and a
+// fine grain keeps the gradients free of banding.
+void paintGlass(QPainter& p, const QRect& target, const class QWidget* w, qreal depth = 0.45);
+
 // Every palette the player can pick, the default ("overworld") first.
 QList<Palette> palettes();
 // Switches the tokens to this palette; an unknown id falls back to the default. Returns the id actually used.

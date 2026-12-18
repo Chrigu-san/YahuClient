@@ -30,7 +30,7 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
 
 **Design**
 - Alles in einem Fenster, Dialoge öffnen sich als Overlay
-- Schwarzes Glas Design, scharf auch auf 4K. Themes: Glass (Standard), Overworld, Black, Night Grass, Ocean
+- Fluid Glass: dein Hintergrundbild als Milchglas hinter dem Launcher, scharf auch auf 4K. Umschaltbar auf Black
 - Eigene Titelleiste, Neue Instanz ist eine Seite
 
 ---- neue Nachricht ----
@@ -128,9 +128,10 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
 ## 📅 Verlauf (Fortsetzung)
 **18.12.2026**
 - **Neues Launcher Design (in Arbeit):**
-  - Schwarz wie Lunar Client, mit Liquid Glass Look: Glas Kanten, weiche Lichter im Hintergrund, alles in voller Bildschirm Auflösung
-  - Eigene Titelleiste statt der Windows Leiste
-  - Dialoge und Neue Instanz bleiben Seiten im Fenster
+  - Fluid Glass wie auf dem Mac, oder schwarz wie Lunar (Einstellungen > Theme)
+  - Eigene Titelleiste aus Glas statt der Windows Leiste
+  - Neue Instanz in 3 Klicks: Name, Version, Yahu Mods an, Profil. Fabric API kommt automatisch
+  - Keine Java Fragen mehr, Java wird automatisch geladen
 
 ## 🔜 Bald
 - Cosmetics Shop mit Umhängen, Flügeln und Hüten

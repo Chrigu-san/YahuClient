@@ -19,7 +19,16 @@
 
 #include <QApplication>
 #include <QFontDatabase>
+#include <QDateTime>
+#include <QFileInfo>
+#include <QImage>
 #include <QPainter>
+#include <QScreen>
+#include <QWidget>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 #include <cmath>
 #include <iterator>
@@ -122,15 +131,19 @@ QColor blockColor(int index)
 QList<Palette> palettes()
 {
     return {
-        // the default: black glass with a violet light, like the in-game menu
-        { QStringLiteral("glass"), QObject::tr("Glass"), QColor(0x04, 0x04, 0x06), QColor(0x0B, 0x0B, 0x10), QColor(0x13, 0x13, 0x1B),
+        // the default: frosted glass over the desktop (falls back to Black glass where Windows can't blur)
+        { QStringLiteral("fluid"), QObject::tr("Fluid Glass"), QColor(0x04, 0x04, 0x06), QColor(0x0B, 0x0B, 0x10), QColor(0x13, 0x13, 0x1B),
+          QColor(0x1B, 0x1B, 0x26), QColor(0x1D, 0x1D, 0x28), QColor(0x2E, 0x2E, 0x3E), QColor(0xF5, 0xF5, 0xF9), QColor(0xB4, 0xB5, 0xC6),
+          QColor(0x78, 0x79, 0x8C), QColor(0x8B, 0x6C, 0xFF), QColor(0xA8, 0x92, 0xFF), QColor(0x6B, 0x4F, 0xE0) },
+        // black glass with a violet light, like the in-game menu
+        { QStringLiteral("glass"), QObject::tr("Black"), QColor(0x04, 0x04, 0x06), QColor(0x0B, 0x0B, 0x10), QColor(0x13, 0x13, 0x1B),
           QColor(0x1B, 0x1B, 0x26), QColor(0x1D, 0x1D, 0x28), QColor(0x2E, 0x2E, 0x3E), QColor(0xF5, 0xF5, 0xF9), QColor(0xA9, 0xAA, 0xBC),
           QColor(0x6A, 0x6B, 0x7E), QColor(0x8B, 0x6C, 0xFF), QColor(0xA8, 0x92, 0xFF), QColor(0x6B, 0x4F, 0xE0) },
         // night blue surfaces under bright block colors
         { QStringLiteral("overworld"), QObject::tr("Overworld"), QColor(0x10, 0x13, 0x1F), QColor(0x17, 0x1C, 0x2C),
           QColor(0x1F, 0x26, 0x39), QColor(0x28, 0x31, 0x49), QColor(0x2A, 0x33, 0x50), QColor(0x3A, 0x46, 0x70), QColor(0xF7, 0xF8, 0xFC),
           QColor(0xB4, 0xBC, 0xD6), QColor(0x6E, 0x78, 0x9A), QColor(0x6C, 0xD8, 0x3E), QColor(0x9C, 0xF0, 0x6C), QColor(0x3E, 0x9A, 0x22) },
-        { QStringLiteral("black"), QObject::tr("Black"), QColor(0x03, 0x03, 0x04), QColor(0x09, 0x09, 0x0B), QColor(0x10, 0x10, 0x13),
+        { QStringLiteral("black"), QObject::tr("Graphite"), QColor(0x03, 0x03, 0x04), QColor(0x09, 0x09, 0x0B), QColor(0x10, 0x10, 0x13),
           QColor(0x17, 0x17, 0x1B), QColor(0x1A, 0x1A, 0x1F), QColor(0x2A, 0x2A, 0x31), QColor(0xF4, 0xF5, 0xF2), QColor(0x9E, 0xA0, 0xA6),
           QColor(0x5C, 0x5E, 0x66), QColor(0x5B, 0xE3, 0x6B), QColor(0x86, 0xF2, 0x93), QColor(0x2F, 0x9C, 0x3E) },
         // the first Yahu look: dark moss instead of graphite
@@ -153,6 +166,7 @@ QString applyPalette(const QString& id)
             chosen = p;
         }
     }
+    fluid = chosen.id == QStringLiteral("fluid");
     ink = chosen.ink;
     surface = chosen.surface;
     raised = chosen.raised;
@@ -183,6 +197,152 @@ QString applyPalette(const QString& id)
                   false };
     }
     return chosen.id;
+}
+
+namespace {
+// box blur, in place, on a 32-bit image: one horizontal and one vertical pass
+void boxBlur(QImage& img, int radius)
+{
+    const int w = img.width(), h = img.height();
+    QImage tmp(img.size(), img.format());
+    for (int pass = 0; pass < 2; ++pass) {
+        const QImage& src = pass == 0 ? img : tmp;
+        QImage& dst = pass == 0 ? tmp : img;
+        const int outer = pass == 0 ? h : w, inner = pass == 0 ? w : h;
+        for (int o = 0; o < outer; ++o) {
+            int sum[4] = { 0, 0, 0, 0 };
+            const auto at = [&](int i) {
+                const int c = qBound(0, i, inner - 1);
+                return pass == 0 ? reinterpret_cast<const QRgb*>(src.constScanLine(o))[c] : reinterpret_cast<const QRgb*>(src.constScanLine(c))[o];
+            };
+            for (int i = -radius; i <= radius; ++i) {
+                const QRgb c = at(i);
+                sum[0] += qRed(c), sum[1] += qGreen(c), sum[2] += qBlue(c), sum[3] += qAlpha(c);
+            }
+            const int n = radius * 2 + 1;
+            for (int i = 0; i < inner; ++i) {
+                const QRgb value = qRgba(sum[0] / n, sum[1] / n, sum[2] / n, sum[3] / n);
+                if (pass == 0) {
+                    reinterpret_cast<QRgb*>(dst.scanLine(o))[i] = value;
+                } else {
+                    reinterpret_cast<QRgb*>(dst.scanLine(i))[o] = value;
+                }
+                const QRgb out = at(i - radius), in = at(i + radius + 1);
+                sum[0] += qRed(in) - qRed(out), sum[1] += qGreen(in) - qGreen(out);
+                sum[2] += qBlue(in) - qBlue(out), sum[3] += qAlpha(in) - qAlpha(out);
+            }
+        }
+    }
+}
+
+QString wallpaperPath()
+{
+#ifdef Q_OS_WIN
+    wchar_t path[MAX_PATH] = {};
+    if (SystemParametersInfoW(SPI_GETDESKWALLPAPER, MAX_PATH, path, 0)) {
+        return QString::fromWCharArray(path);
+    }
+#endif
+    return {};
+}
+
+// the blurred wallpaper for a screen of this many pixels; made once per wallpaper and screen size
+const QPixmap& glassFor(const QSize& screenPx)
+{
+    static QPixmap cache;
+    static QString cacheKey;
+    const QString path = wallpaperPath();
+    const QFileInfo info(path);
+    const QString key = QStringLiteral("%1|%2|%3x%4").arg(path).arg(info.lastModified().toMSecsSinceEpoch()).arg(screenPx.width()).arg(screenPx.height());
+    if (key == cacheKey && !cache.isNull()) {
+        return cache;
+    }
+    cacheKey = key;
+
+    // blur a small copy (cheap and smooth), then scale it up to the full screen with smoothing: crisp at any resolution
+    const QSize tiny = (screenPx / 10).expandedTo(QSize(64, 36));
+    QImage img(path);
+    if (img.isNull()) {
+        // no wallpaper (a plain color, or not Windows): a dark violet gradient instead
+        img = QImage(tiny, QImage::Format_ARGB32_Premultiplied);
+        QPainter g(&img);
+        QLinearGradient grad(0, 0, tiny.width(), tiny.height());
+        grad.setColorAt(0.0, QColor(0x2A, 0x1E, 0x5C));
+        grad.setColorAt(0.5, QColor(0x10, 0x0E, 0x22));
+        grad.setColorAt(1.0, QColor(0x0B, 0x2A, 0x3E));
+        g.fillRect(img.rect(), grad);
+    } else {
+        // like Windows' "Fill": cover the screen, centered
+        img = img.scaled(tiny, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        img = img.copy((img.width() - tiny.width()) / 2, (img.height() - tiny.height()) / 2, tiny.width(), tiny.height());
+    }
+    const int radius = qMax(4, tiny.width() / 40);
+    for (int i = 0; i < 3; ++i) {
+        boxBlur(img, radius);  // three box passes are close to a gaussian
+    }
+    // only the wallpaper's light and shape stay: its colors are almost all taken out, so the glass is always in the Yahu colors
+    // (violet to blue, see paintGlass) whatever the wallpaper is, never orange or brown
+    for (int y = 0; y < img.height(); ++y) {
+        auto* line = reinterpret_cast<QRgb*>(img.scanLine(y));
+        for (int x = 0; x < img.width(); ++x) {
+            const QRgb c = line[x];
+            const qreal l = 0.299 * qRed(c) + 0.587 * qGreen(c) + 0.114 * qBlue(c);
+            const auto boost = [l](int v) { return qBound(0, int((l + (v - l) * 0.12) * 0.8), 255); };
+            line[x] = qRgba(boost(qRed(c)), boost(qGreen(c)), boost(qBlue(c)), 255);
+        }
+    }
+    cache = QPixmap::fromImage(img.scaled(screenPx, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+    return cache;
+}
+}  // namespace
+
+namespace {
+const QPixmap& grain()
+{
+    static QPixmap tile;
+    if (tile.isNull()) {
+        QImage img(128, 128, QImage::Format_ARGB32_Premultiplied);
+        quint32 seed = 0x9E3779B9u;
+        for (int y = 0; y < img.height(); ++y) {
+            auto* line = reinterpret_cast<QRgb*>(img.scanLine(y));
+            for (int x = 0; x < img.width(); ++x) {
+                seed = seed * 1664525u + 1013904223u;
+                const int v = (seed >> 24) & 0xFF;
+                const int a = 6;  // very faint
+                line[x] = qPremultiply(qRgba(v, v, v, a));
+            }
+        }
+        tile = QPixmap::fromImage(img);
+    }
+    return tile;
+}
+}  // namespace
+
+void paintGlass(QPainter& p, const QRect& target, const QWidget* w, qreal depth)
+{
+    const QScreen* screen = w->screen();
+    if (!screen) {
+        p.fillRect(target, ink);
+        return;
+    }
+    const qreal dpr = screen->devicePixelRatio();
+    const QRect sg = screen->geometry();
+    const QPixmap& glass = glassFor(sg.size() * dpr);
+    const QPoint global = w->mapToGlobal(target.topLeft()) - sg.topLeft();
+    const QRectF source(global.x() * dpr, global.y() * dpr, target.width() * dpr, target.height() * dpr);
+    p.save();
+    p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    p.drawPixmap(QRectF(target), glass, source);
+    p.fillRect(target, withAlpha(QColor(0x06, 0x05, 0x10), depth));
+    // the sheen is laid out over the whole screen, so the title bar, the rail and the page flow into each other
+    const QPoint origin = w->mapFromGlobal(sg.topLeft());
+    QLinearGradient sheen(QPointF(origin.x() + sg.width(), origin.y()), QPointF(origin.x(), origin.y() + sg.height()));
+    sheen.setColorAt(0.0, withAlpha(accent, 0.34));
+    sheen.setColorAt(0.5, withAlpha(QColor(0x3A, 0x2A, 0x8F), 0.26));
+    sheen.setColorAt(1.0, withAlpha(QColor(0x1E, 0x6F, 0xD9), 0.30));
+    p.fillRect(target, sheen);
+    p.drawTiledPixmap(target, grain(), target.topLeft());
+    p.restore();
 }
 
 QColor mix(const QColor& a, const QColor& b, qreal t)

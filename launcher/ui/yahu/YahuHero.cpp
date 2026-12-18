@@ -343,9 +343,11 @@ void YahuHero::paintLandscape(QPainter& p, const QRectF& b, qreal t)
 
     // black glass base
     QLinearGradient base(b.topLeft(), b.bottomRight());
-    base.setColorAt(0.0, mix(ink, accent, 0.10));
-    base.setColorAt(0.55, mix(ink, Qt::black, 0.35));
-    base.setColorAt(1.0, mix(ink, amethyst, 0.12));
+    // with Fluid Glass the banner is a darker pane of the same frosted glass
+    const qreal a = fluid ? 0.45 : 1.0;
+    base.setColorAt(0.0, withAlpha(mix(ink, accent, 0.10), a));
+    base.setColorAt(0.55, withAlpha(mix(ink, Qt::black, 0.35), a));
+    base.setColorAt(1.0, withAlpha(mix(ink, amethyst, 0.12), a));
     p.fillRect(b, base);
 
     // slow drifting lights, following the mouse a little
