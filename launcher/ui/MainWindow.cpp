@@ -46,6 +46,7 @@
 #include "ui_MainWindow.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QUrl>
 #include <QUrlQuery>
@@ -124,6 +125,11 @@
 #include "ui/yahu/YahuHero.h"
 #include "ui/yahu/YahuSheetHost.h"
 #include "ui/yahu/YahuSidebar.h"
+#include "ui/yahu/YahuStyle.h"
+#include "minecraft/SettingsProfiles.h"
+#include "minecraft/YahuMods.h"
+#include "ui/yahu/YahuCreateDialog.h"
+#include "ui/yahu/YahuTitleBar.h"
 
 #include "minecraft/PackProfile.h"
 #include "minecraft/VersionFile.h"
@@ -162,6 +168,10 @@ QString profileInUseFilter(const QString& profile, bool used)
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+#ifdef Q_OS_WIN
+    // frameless, but still a normal top-level window for Windows: snapping, the shadow and animations stay (nativeEvent)
+    setWindowFlag(Qt::FramelessWindowHint, true);
+#endif
 
     setWindowIcon(APPLICATION->logo());
     setWindowTitle(APPLICATION->applicationDisplayName());
@@ -417,7 +427,20 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         view->setParent(library);
         view->viewport()->setAutoFillBackground(false);
         view->setAutoFillBackground(false);
+#ifdef Q_OS_WIN
+        // the system title bar is gone (see nativeEvent): the launcher draws its own above everything else
+        auto* holder = new QWidget(ui->centralWidget);
+        auto* holderLayout = new QVBoxLayout(holder);
+        holderLayout->setContentsMargins(0, 0, 0, 0);
+        holderLayout->setSpacing(0);
+        m_titleBar = new YahuTitleBar(this);
+        holderLayout->addWidget(m_titleBar);
+        holderLayout->addWidget(backdrop, 1);
+        ui->horizontalLayout->addWidget(holder);
+        setProperty("yahuTitleBarHeight", YahuTitleBar::kHeight);
+#else
         ui->horizontalLayout->addWidget(backdrop);
+#endif
     }
     // The cat background
     {
@@ -995,6 +1018,60 @@ void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& e
         groupName = APPLICATION->settings()->get("LastUsedGroupForNewInstance").toString();
     }
 
+    // the easy way first: name, version, Yahu mods, settings profile. Imports (a URL or file) go straight to the full dialog.
+    // "More options" there opens the full dialog, keeping the chosen profile.
+    QString profile;
+    if (url.isEmpty() && extra_info.isEmpty()) {
+        YahuCreateDialog easy(this);
+        if (easy.exec() == QDialog::Accepted) {
+            InstanceTask* task = easy.extractTask();
+            if (!task) {
+                return;
+            }
+            task->setGroup(groupName);
+            const QString profile = easy.profile();
+            const bool yahuMods = easy.wantsYahuMods();
+            APPLICATION->settings()->set("YahuLastProfile", profile);
+            QSet<QString> before;
+            for (int i = 0; i < APPLICATION->instances()->count(); i++) {
+                before.insert(APPLICATION->instances()->at(i)->id());
+            }
+            instanceFromInstanceTask(task);
+            for (int i = 0; i < APPLICATION->instances()->count(); i++) {
+                auto* mc = dynamic_cast<MinecraftInstance*>(APPLICATION->instances()->at(i));
+                if (!mc || before.contains(mc->id())) {
+                    continue;
+                }
+                if (!profile.isEmpty()) {
+                    mc->settings()->set(SettingsProfiles::kSetting, profile);
+                }
+                // the mods picked on the page (and Fabric API) were downloaded already; move them in
+                int copied = 0;
+                if (const QString dir = easy.modsDir(); !dir.isEmpty()) {
+                    QDir().mkpath(mc->modsRoot());
+                    for (const QFileInfo& jar : QDir(dir).entryInfoList({ QStringLiteral("*.jar") }, QDir::Files)) {
+                        copied += QFile::copy(jar.absoluteFilePath(), QDir(mc->modsRoot()).filePath(jar.fileName())) ? 1 : 0;
+                    }
+                }
+                if (yahuMods && copied == 0) {
+                    const QString error = YahuCreateDialog::installFabricApi(mc->modsRoot(), YahuMods::kMinecraftPrefix);
+                    if (!error.isEmpty()) {
+                        CustomMessageBox::selectable(this, tr("Yahu mods"),
+                                                     tr("%1\n\nThe instance was made; add Fabric API from its Mods page to use the Yahu mods.").arg(error),
+                                                     QMessageBox::Warning)
+                            ->show();
+                    }
+                }
+                break;
+            }
+            return;
+        }
+        if (!easy.wantsMoreOptions()) {
+            return;
+        }
+        profile = easy.profile();
+    }
+
     NewInstanceDialog newInstDlg(groupName, url, extra_info, this);
     if (!newInstDlg.exec())
         return;
@@ -1010,16 +1087,21 @@ void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& e
             before.insert(APPLICATION->instances()->at(i)->id());
         }
         instanceFromInstanceTask(creationTask);
-        if (fromScratch) {
-            // walk through mods, resource packs, shaders and the settings profile for the instance that was just made
-            for (int i = 0; i < APPLICATION->instances()->count(); i++) {
-                auto* instance = APPLICATION->instances()->at(i);
-                auto* mc = dynamic_cast<MinecraftInstance*>(instance);
-                if (mc && !before.contains(instance->id())) {
-                    InstanceSetupWizard(mc, this).exec();
-                    break;
-                }
+        for (int i = 0; i < APPLICATION->instances()->count(); i++) {
+            auto* instance = APPLICATION->instances()->at(i);
+            auto* mc = dynamic_cast<MinecraftInstance*>(instance);
+            if (!mc || before.contains(instance->id())) {
+                continue;
             }
+            if (!profile.isEmpty()) {
+                // the profile picked on the easy page also counts for modpacks and imports
+                mc->settings()->set(SettingsProfiles::kSetting, profile);
+            }
+            if (fromScratch) {
+                // walk through mods, resource packs, shaders and the settings profile for the instance that was just made
+                InstanceSetupWizard(mc, this).exec();
+            }
+            break;
         }
     }
 }
@@ -1962,3 +2044,79 @@ void MainWindow::handleInstanceRename(const QString& before, const QString& afte
         APPLICATION->instances()->setInstanceGroup(newID, origGroup);
     }
 }
+
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <windowsx.h>
+
+void MainWindow::showEvent(QShowEvent* event)
+{
+    QMainWindow::showEvent(event);
+    // a frameless Qt window has no resize border or minimize / maximize styles; give them back so Windows snapping,
+    // the drop shadow and the minimize / maximize animations all work, then hide the frame again in WM_NCCALCSIZE
+    if (!m_frameStyled) {
+        m_frameStyled = true;
+        const HWND hwnd = reinterpret_cast<HWND>(winId());
+        const LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE);
+        SetWindowLongPtr(hwnd, GWL_STYLE, (style & ~WS_MAXIMIZEBOX) | WS_THICKFRAME | WS_CAPTION | WS_MINIMIZEBOX | WS_SYSMENU);  // no maximize: a launcher doesn't need it
+        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result)
+{
+    if (eventType != "windows_generic_MSG") {
+        return QMainWindow::nativeEvent(eventType, message, result);
+    }
+    const MSG* msg = static_cast<const MSG*>(message);
+    switch (msg->message) {
+        case WM_NCCALCSIZE:
+            if (msg->wParam) {
+                auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(msg->lParam);
+                if (IsZoomed(msg->hwnd)) {
+                    // a maximized window overhangs the screen by its (invisible) border; pull it back in
+                    const int frameX = GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                    const int frameY = GetSystemMetrics(SM_CYSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                    params->rgrc[0].left += frameX;
+                    params->rgrc[0].right -= frameX;
+                    params->rgrc[0].top += frameY;
+                    params->rgrc[0].bottom -= frameY;
+                }
+                *result = 0;  // the whole window is client area: no system title bar, no border
+                return true;
+            }
+            break;
+        case WM_NCHITTEST: {
+            RECT wr;
+            GetWindowRect(msg->hwnd, &wr);
+            const int x = GET_X_LPARAM(msg->lParam);
+            const int y = GET_Y_LPARAM(msg->lParam);
+            if (!IsZoomed(msg->hwnd)) {
+                const int border = qRound(7 * devicePixelRatioF());
+                const bool left = x < wr.left + border, right = x >= wr.right - border;
+                const bool top = y < wr.top + border, bottom = y >= wr.bottom - border;
+                if (top && left) { *result = HTTOPLEFT; return true; }
+                if (top && right) { *result = HTTOPRIGHT; return true; }
+                if (bottom && left) { *result = HTBOTTOMLEFT; return true; }
+                if (bottom && right) { *result = HTBOTTOMRIGHT; return true; }
+                if (left) { *result = HTLEFT; return true; }
+                if (right) { *result = HTRIGHT; return true; }
+                if (top) { *result = HTTOP; return true; }
+                if (bottom) { *result = HTBOTTOM; return true; }
+            }
+            if (m_titleBar && m_titleBar->isVisible()) {
+                const QPoint local = m_titleBar->mapFromGlobal(QPointF(x / devicePixelRatioF(), y / devicePixelRatioF()).toPoint());
+                if (m_titleBar->rect().contains(local) && m_titleBar->buttonAt(local) == YahuTitleBar::None) {
+                    *result = HTCAPTION;  // dragging, double click to maximize, snapping
+                    return true;
+                }
+            }
+            break;
+        }
+        default:
+            break;
+    }
+    return QMainWindow::nativeEvent(eventType, message, result);
+}
+#endif

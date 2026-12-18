@@ -876,6 +876,12 @@ SET(LAUNCHER_SOURCES
     ui/yahu/YahuSheetHost.h
     ui/yahu/YahuBackdrop.cpp
     ui/yahu/YahuBackdrop.h
+    ui/yahu/YahuCreateDialog.cpp
+    ui/yahu/YahuCreateDialog.h
+    ui/yahu/YahuModPicker.cpp
+    ui/yahu/YahuModPicker.h
+    ui/yahu/YahuTitleBar.cpp
+    ui/yahu/YahuTitleBar.h
     ui/yahu/YahuFxLayer.cpp
     ui/yahu/YahuFxLayer.h
     ui/yahu/YahuSidebar.cpp

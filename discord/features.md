@@ -1,7 +1,7 @@
 # 🟩 Yahu Client
 Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was Prism kann, aber mit eigenem Design und eigenen Features.
 
-**Aktuelle Version:** `0.1.9` (26. November 2026)
+**Aktuelle Version:** `0.2.0` (18. Dezember 2026)
 **Download:** [YahuClient-Setup.exe](https://github.com/Chrigu-san/YahuClient/releases/latest/download/YahuClient-Setup.exe)
 -# Windows 10/11, 64 Bit. Falls Windows "Der Computer wurde durch Windows geschützt" anzeigt: **Weitere Informationen** und dann **Trotzdem ausführen**.
 
@@ -9,7 +9,7 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
 **Spielen**
 - Mehrere Instanzen, jede Version und jedes Modpack in einem eigenen Ordner
 - Fabric, Forge, NeoForge und Quilt
-- Mods direkt im Launcher suchen und installieren (Modrinth)
+- Mods direkt im Launcher suchen und installieren (Modrinth und CurseForge)
 - Java wird bei Bedarf automatisch heruntergeladen
 - Anmeldung mit dem Microsoft Account
 - "Zuletzt gespielt" als "vor 2 Tagen 5 Stunden"
@@ -30,8 +30,8 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
 
 **Design**
 - Alles in einem Fenster, Dialoge öffnen sich als Overlay
-- Block Design: Pixel Ecken, Knöpfe mit 3D Kante, viele Farben. Themes: Overworld, Black, Night Grass und Ocean
-- Banner mit Sonnenuntergang, Wolken und Gras Hügeln
+- Fluid Glass: schwebende Glas Flächen über einem dunklen Hintergrund mit violettem Schimmer, scharf auch auf 4K. Umschaltbar auf Black
+- Eigene Titelleiste, Neue Instanz ist eine Seite
 
 ---- neue Nachricht ----
 
@@ -124,6 +124,15 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
   - Fix: Neue Instanzen verlieren ihre Mods und Versionen nicht mehr beim Installieren
   - Downloads versuchen es bei Verbindungsproblemen automatisch nochmal
   - Fix: Popups flackern und öffnen sich nicht mehr doppelt
+
+## 📅 Verlauf (Fortsetzung)
+**18.12.2026**
+- **Version 0.2.0, neues Launcher Design:**
+  - Fluid Glass: dunkel wie Lunar, violetter Schimmer, darüber Glas mit Lichtkante. Oder ganz schwarz (Einstellungen > Theme)
+  - Eigene Titelleiste: nur Minimieren und Schliessen, als Glas Knöpfe
+  - Neues Logo in Schwarz und Violett
+  - Neue Instanz auf einer Seite: Name, Version, Mod Loader (Fabric, Quilt, Forge, NeoForge oder keiner), Yahu Mods an, jeden Mod suchen und mit einem Klick hinzufügen (passt immer zur Version, Abhängigkeiten kommen automatisch mit), Einstellungs Profil. Modpack Datei importieren geht auch
+  - Keine Java Fragen mehr, Java wird automatisch geladen
 
 ## 🔜 Bald
 - Cosmetics Shop mit Umhängen, Flügeln und Hüten
