@@ -125,7 +125,15 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
   - Downloads versuchen es bei Verbindungsproblemen automatisch nochmal
   - Fix: Popups flackern und öffnen sich nicht mehr doppelt
 
+---- neue Nachricht ----
+
 ## 📅 Verlauf (Fortsetzung)
+**08.12.2026**
+- Neue Seite **HUD** im Yahu Menü: FPS, CPS, Ping, Koordinaten, Richtung, Tempo, Uhr, Speicher, Tasten (WASD, Maus), Rüstung und Tränke als Widgets. Mit **Move widgets** frei verschieben, Grösse, Farbe und Hintergrund pro Widget
+- Auto Sprint, Sneak umschalten, Zoom (Taste C), **Freelook** (V halten, umschauen ohne dich zu drehen) und **Fullbright** (Taste B, alles hell wie am Tag)
+- Mehr Widgets: Combo, Item Zähler, Tag Zähler, Biom
+- Im Singleplayer pausiert das Spiel, solange das Yahu Menü offen ist
+
 **18.12.2026**
 - **Version 0.2.0, neues Launcher Design:**
   - Fluid Glass: dunkel wie Lunar, violetter Schimmer, darüber Glas mit Lichtkante. Oder ganz schwarz (Einstellungen > Theme)
@@ -133,7 +141,9 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
   - Neues Logo in Schwarz und Violett
   - Neue Instanz auf einer Seite: Name, Version, Mod Loader (Fabric, Quilt, Forge, NeoForge oder keiner), Yahu Mods an, jeden Mod suchen und mit einem Klick hinzufügen (passt immer zur Version, Abhängigkeiten kommen automatisch mit), Einstellungs Profil. Modpack Datei importieren geht auch
   - Keine Java Fragen mehr, Java wird automatisch geladen
+- Ebenfalls in 0.2.0: alles vom 08.12. (HUD Widgets, Freelook, Fullbright, Pause im Singleplayer)
 
 ## 🔜 Bald
+- Mehr Lunar-Features (Minimap, Waypoints, Chat Mods und mehr)
 - Cosmetics Shop mit Umhängen, Flügeln und Hüten
 -# Fragen oder Fehler gefunden? Schreib es hier auf dem Server.
