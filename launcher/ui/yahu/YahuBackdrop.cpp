@@ -66,7 +66,8 @@ void YahuBackdrop::paintEvent(QPaintEvent*)
         w.fillRect(r, vignette);
     }
     if (fluid) {
-        paintGlass(p, rect(), this);
+        paintAurora(p, rect(), this);  // the vivid aurora the glass panes float on
+        return;
     }
     p.drawPixmap(0, 0, m_wall);
 }

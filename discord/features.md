@@ -30,7 +30,7 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
 
 **Design**
 - Alles in einem Fenster, Dialoge öffnen sich als Overlay
-- Fluid Glass: dein Hintergrundbild als Milchglas hinter dem Launcher, scharf auch auf 4K. Umschaltbar auf Black
+- Fluid Glass: schwebende Glas Flächen über einem dunklen Hintergrund mit violettem Schimmer, scharf auch auf 4K. Umschaltbar auf Black
 - Eigene Titelleiste, Neue Instanz ist eine Seite
 
 ---- neue Nachricht ----
@@ -128,9 +128,10 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
 ## 📅 Verlauf (Fortsetzung)
 **18.12.2026**
 - **Neues Launcher Design (in Arbeit):**
-  - Fluid Glass wie auf dem Mac, oder schwarz wie Lunar (Einstellungen > Theme)
-  - Eigene Titelleiste aus Glas statt der Windows Leiste
-  - Neue Instanz in 3 Klicks: Name, Version, Yahu Mods an, Profil. Fabric API kommt automatisch
+  - Fluid Glass: dunkel wie Lunar, violetter Schimmer, darüber Glas mit Lichtkante. Oder ganz schwarz (Einstellungen > Theme)
+  - Eigene Titelleiste: nur Minimieren und Schliessen, als Glas Knöpfe
+  - Neues Logo in Schwarz und Violett
+  - Neue Instanz auf einer Seite: Name, Version, Mod Loader (Fabric, Quilt, Forge, NeoForge oder keiner), Yahu Mods an, jeden Mod suchen und mit einem Klick hinzufügen (passt immer zur Version, Abhängigkeiten kommen automatisch mit), Einstellungs Profil. Modpack Datei importieren geht auch
   - Keine Java Fragen mehr, Java wird automatisch geladen
 
 ## 🔜 Bald

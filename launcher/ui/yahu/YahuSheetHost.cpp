@@ -264,13 +264,17 @@ void YahuSheetHost::paintChrome(QWidget* w)
     if (sheet.page) {
         const int bar = m_window->property("yahuTitleBarHeight").toInt();
         if (fluid) {
-            paintGlass(p, r, w, 0.55);  // pages are frosted glass too
+            // a page: the aurora, and the content on one big floating pane of liquid glass
+            paintAurora(p, r, w);
+            paintLiquidGlass(p, QRectF(12, bar + kPageHeader + 2 + slide, r.width() - 24, r.height() - bar - kPageHeader - 8), 26, w, 0.30);
         } else {
             p.fillRect(r, ink);
         }
         p.setPen(QPen(withAlpha(Qt::white, 0.06), 1.0));
         p.drawLine(QPointF(0, bar + kPageHeader + slide + 0.5), QPointF(r.width(), bar + kPageHeader + slide + 0.5));
-        p.fillRect(QRectF(28, bar + kPageHeader + slide - 1, 52, 2), accent);
+        if (!fluid) {
+            p.fillRect(QRectF(28, bar + kPageHeader + slide - 1, 52, 2), accent);
+        }
         p.setFont(displayFont(15, QFont::Bold));
         p.setPen(text);
         const int titleX = 28 + sheet.closeButton->width() + 18;
@@ -292,18 +296,17 @@ void YahuSheetHost::paintChrome(QWidget* w)
         p.drawPath(rounded(card.adjusted(-i * 2, -i * 2 + 6, i * 2, i * 2 + 6), kRadiusCard + 2 + i * 2));
     }
     if (fluid) {
-        p.save();
-        p.setClipPath(shape);
-        paintGlass(p, card.toAlignedRect(), w, 0.5);
-        p.restore();
+        paintLiquidGlass(p, card, kRadiusCard + 8, w, 0.45);
     } else {
         p.fillPath(shape, mix(surface, Qt::black, 0.15));
     }
-    blockEdges(p, card, kRadiusCard + 2, 1.0, 1.0);
-    // a short accent line at the top
-    p.setPen(Qt::NoPen);
-    p.setBrush(accent);
-    p.drawRoundedRect(QRectF(card.left() + 22, card.top() - 1, 36, 3), 1.5, 1.5);
+    if (!fluid) {
+        blockEdges(p, card, kRadiusCard + 2, 1.0, 1.0);
+        // a short accent line at the top
+        p.setPen(Qt::NoPen);
+        p.setBrush(accent);
+        p.drawRoundedRect(QRectF(card.left() + 22, card.top() - 1, 36, 3), 1.5, 1.5);
+    }
     p.setFont(displayFont(11, QFont::Bold));
     p.setPen(text);
     p.drawText(QRectF(card.left() + 22, card.top(), card.width() - 90, kCardHeader), Qt::AlignVCenter | Qt::AlignLeft,

@@ -136,15 +136,18 @@ YahuHero::YahuHero(QAction* launchAction,
     setStyleSheet(QStringLiteral(R"QSS(
         QToolButton[yahuGhost="true"] {
             background: %1; color: %2; border: 1px solid %3;
-            border-radius: 10px; padding: 0px 14px; min-height: 46px; font-weight: 700;
+            border-radius: 12px; padding: 0px 14px; min-height: 46px; font-weight: 700;
         }
         QToolButton[yahuGhost="true"]:hover { border-color: %4; background: %5; }
         QToolButton[yahuGhost="true"]:pressed { background: %3; }
         QToolButton[yahuGhost="true"]:disabled { color: %6; }
         QToolButton#yahuStop { color: %7; border-color: %7; }
     )QSS")
-                      .arg(withAlpha(ink, 0.72).name(QColor::HexArgb), text.name(), withAlpha(text, 0.14).name(QColor::HexArgb),
-                           withAlpha(text, 0.35).name(QColor::HexArgb), withAlpha(raisedHi, 0.9).name(QColor::HexArgb), faint.name(),
+                      // with Fluid Glass the small buttons are clear glass too
+                      .arg(fluid ? QStringLiteral("rgba(255,255,255,0.07)") : withAlpha(ink, 0.72).name(QColor::HexArgb), text.name(),
+                           withAlpha(text, fluid ? 0.10 : 0.14).name(QColor::HexArgb),
+                           withAlpha(text, fluid ? 0.22 : 0.35).name(QColor::HexArgb),
+                           fluid ? QStringLiteral("rgba(255,255,255,0.13)") : withAlpha(raisedHi, 0.9).name(QColor::HexArgb), faint.name(),
                            danger.name()));
 
     for (auto* action : { m_launchAction, m_killAction, m_editAction, m_folderAction }) {
@@ -387,6 +390,38 @@ void YahuHero::paintEvent(QPaintEvent*)
     const QColor tone = m_running ? gold : accent;
     const QPainterPath shape = rounded(banner, kRadiusCard + 4);
 
+    if (fluid) {
+        // Liquid Glass: the banner is one big clear pane over the aurora, the instance glowing inside it
+        paintLiquidGlass(p, banner, 28, this, 0.10);
+        p.save();
+        p.setClipPath(rounded(banner, 28));
+        const QPointF stage(banner.right() - kInnerPad - kOrbit - 24 + m_look.x() * 6, banner.center().y() - 6 + m_look.y() * 3);
+        // calm rings around the emblem, like ripples in glass, with one small light gliding along each
+        p.setRenderHint(QPainter::Antialiasing, true);
+        for (int k = 0; k < 5; ++k) {
+            const qreal r = 62 + k * 34 + 3 * qSin(t * 0.6 - k * 0.7);
+            const qreal fade = 1.0 - k / 5.0;
+            p.setPen(QPen(withAlpha(Qt::white, 0.055 * fade + 0.01), 1.0));
+            p.setBrush(Qt::NoBrush);
+            p.drawEllipse(stage, r, r);
+            const qreal start = (t * (14 - k * 2) + k * 70) * 16;
+            QConicalGradient arc(stage, -start / 16.0);
+            arc.setColorAt(0.0, withAlpha(mix(tone, Qt::white, 0.35), 0.55 * fade));
+            arc.setColorAt(0.12, withAlpha(tone, 0.0));
+            arc.setColorAt(1.0, withAlpha(tone, 0.0));
+            p.setPen(QPen(QBrush(arc), 1.4, Qt::SolidLine, Qt::RoundCap));
+            p.drawEllipse(stage, r, r);
+        }
+        // a pane of glass right behind the emblem
+        QRadialGradient disc(stage, 74);
+        disc.setColorAt(0.0, withAlpha(Qt::white, 0.07));
+        disc.setColorAt(1.0, withAlpha(Qt::white, 0.0));
+        p.setPen(Qt::NoPen);
+        p.setBrush(disc);
+        p.drawEllipse(stage, 74, 74);
+        paintEmblem(p, stage, t);
+        p.restore();
+    } else {
     // soft shadow under the banner
     p.setPen(Qt::NoPen);
     for (int i = 4; i >= 1; --i) {
@@ -422,6 +457,7 @@ void YahuHero::paintEvent(QPaintEvent*)
 
     // block edges: light on top and left, dark at the bottom and right
     blockEdges(p, banner, kRadiusCard + 4, 4.0);
+    }
 
     // text block
     {

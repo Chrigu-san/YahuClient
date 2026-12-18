@@ -17,6 +17,8 @@
 
 #include "YahuStyle.h"
 
+#include <QtMath>
+
 #include <QApplication>
 #include <QFontDatabase>
 #include <QDateTime>
@@ -167,6 +169,8 @@ QString applyPalette(const QString& id)
         }
     }
     fluid = chosen.id == QStringLiteral("fluid");
+    // with Fluid Glass every highlight stays in the violet family: no yellow dots
+    gold = fluid ? QColor(0xC4, 0xB5, 0xFD) : QColor(0xFF, 0xC9, 0x4A);
     ink = chosen.ink;
     surface = chosen.surface;
     raised = chosen.raised;
@@ -342,6 +346,127 @@ void paintGlass(QPainter& p, const QRect& target, const QWidget* w, qreal depth)
     sheen.setColorAt(1.0, withAlpha(QColor(0x1E, 0x6F, 0xD9), 0.30));
     p.fillRect(target, sheen);
     p.drawTiledPixmap(target, grain(), target.topLeft());
+    p.restore();
+}
+
+namespace {
+// the aurora for a window of this many pixels: deep navy with big soft lights in vivid colors; `blurred` is a softer copy
+// used inside glass. Both are made from a small picture, blurred, then scaled up smoothly, so they are crisp at any size.
+struct Aurora {
+    QPixmap sharp, blurred;
+    QSize size;
+};
+const Aurora& auroraFor(const QSize& px)
+{
+    static Aurora cache;
+    if (cache.size == px && !cache.sharp.isNull()) {
+        return cache;
+    }
+    cache.size = px;
+    // painted with real gradients at the window's full pixel size: smooth and sharp on any screen, no scaled-up picture
+    QImage img(px.expandedTo(QSize(1, 1)), QImage::Format_ARGB32_Premultiplied);
+    {
+        QPainter g(&img);
+        g.setRenderHint(QPainter::Antialiasing, true);
+        const qreal w = img.width(), h = img.height(), m = qMax(w, h);
+        QLinearGradient base(0, 0, 0, h);
+        base.setColorAt(0.0, QColor(0x0B, 0x0A, 0x12));
+        base.setColorAt(1.0, QColor(0x06, 0x06, 0x09));
+        g.fillRect(img.rect(), base);
+        const auto blob = [&](qreal fx, qreal fy, qreal fr, QColor c, qreal a) {
+            QRadialGradient rg(QPointF(w * fx, h * fy), m * fr);
+            // many stops along a smooth curve, so the light fades out without rings
+            for (int i = 0; i <= 12; ++i) {
+                const qreal x = i / 12.0;
+                rg.setColorAt(x, withAlpha(c, a * qPow(1.0 - x, 2.2)));
+            }
+            g.fillRect(img.rect(), rg);
+        };
+        // dark like Lunar: almost black, one wide calm violet light from above and a deep one low on the left
+        blob(0.62, -0.25, 0.85, QColor(0x6D, 0x3B, 0xE8), 0.34);
+        blob(-0.05, 1.15, 0.70, QColor(0x3B, 0x1A, 0x80), 0.30);
+        // and a soft vignette that keeps the edges calm
+        QRadialGradient vignette(QPointF(w * 0.5, h * 0.45), m * 0.75);
+        vignette.setColorAt(0.6, withAlpha(Qt::black, 0.0));
+        vignette.setColorAt(1.0, withAlpha(Qt::black, 0.35));
+        g.fillRect(img.rect(), vignette);
+    }
+    cache.sharp = QPixmap::fromImage(img);
+    cache.blurred = cache.sharp;  // the light is soft already
+    return cache;
+}
+
+// where `target` (in w's coordinates) lies in the window's aurora, in device pixels
+QRectF auroraSource(const QRectF& target, const QWidget* w, qreal dpr)
+{
+    const QPointF origin = QPointF(w->mapTo(w->window(), QPoint(0, 0)));
+    return QRectF((target.left() + origin.x()) * dpr, (target.top() + origin.y()) * dpr, target.width() * dpr, target.height() * dpr);
+}
+}  // namespace
+
+void paintAurora(QPainter& p, const QRectF& target, const QWidget* w)
+{
+    const QWidget* win = w->window();
+    const qreal dpr = win->devicePixelRatioF();
+    const Aurora& a = auroraFor(win->size() * dpr);
+    p.save();
+    p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    p.drawPixmap(target, a.sharp, auroraSource(target, w, dpr));
+    p.drawTiledPixmap(target, grain(), target.topLeft());
+    p.restore();
+}
+
+void paintLiquidGlass(QPainter& p, const QRectF& r, qreal radius, const QWidget* w, qreal tint, const QColor& glow, bool shadow)
+{
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    const QPainterPath shape = rounded(r, radius);
+
+    if (shadow) {
+        p.setPen(Qt::NoPen);
+        for (int i = 1; i <= 6; ++i) {
+            p.setBrush(withAlpha(Qt::black, 0.045));
+            p.drawPath(rounded(r.adjusted(-i * 1.5, -i * 1.5 + 6, i * 1.5, i * 1.5 + 8), radius + i * 1.5));
+        }
+    }
+
+    p.setClipPath(shape, Qt::IntersectClip);
+    // refraction: the aurora behind the pane, a little magnified around its center, so the glass reads as a lens
+    {
+        const QWidget* win = w->window();
+        const qreal dpr = win->devicePixelRatioF();
+        const Aurora& a = auroraFor(win->size() * dpr);
+        QRectF src = auroraSource(r, w, dpr);
+        const qreal mx = src.width() * 0.035, my = src.height() * 0.035;
+        src.adjust(mx, my, -mx, -my);
+        p.drawPixmap(r, a.blurred, src);
+    }
+    // frosted tint and a white veil that makes it read as glass, not as a hole
+    p.fillRect(r, withAlpha(QColor(0x08, 0x06, 0x18), tint));
+    p.fillRect(r, withAlpha(Qt::white, 0.045));
+    // sheen: light falling onto the top of the pane
+    QLinearGradient sheen(r.topLeft(), QPointF(r.left(), r.top() + qMin(r.height(), 120.0)));
+    sheen.setColorAt(0.0, withAlpha(Qt::white, 0.08));
+    sheen.setColorAt(1.0, withAlpha(Qt::white, 0.0));
+    p.fillRect(r, sheen);
+    // the glowing inner edge (light bending at the rim of the lens)
+    p.setBrush(Qt::NoBrush);
+    for (int k = 0; k < 6; ++k) {
+        p.setPen(QPen(withAlpha(glow.isValid() ? glow : QColor(Qt::white), 0.03 * (1.0 - k / 6.0)), 1.6));
+        p.drawPath(rounded(r.adjusted(k + 1, k + 1, -k - 1, -k - 1), qMax(0.0, radius - k - 1)));
+    }
+    p.setClipping(false);
+
+    // specular rim: bright where light hits (top left), dim on the sides, bright again at the bottom right
+    QLinearGradient rim(r.topLeft(), r.bottomRight());
+    const QColor rc = glow.isValid() ? mix(glow, Qt::white, 0.35) : QColor(Qt::white);
+    rim.setColorAt(0.0, withAlpha(rc, 0.26));
+    rim.setColorAt(0.28, withAlpha(rc, 0.08));
+    rim.setColorAt(0.6, withAlpha(rc, 0.04));
+    rim.setColorAt(1.0, withAlpha(rc, 0.14));
+    p.setPen(QPen(QBrush(rim), 1.0));
+    p.drawPath(rounded(r.adjusted(0.6, 0.6, -0.6, -0.6), radius));
     p.restore();
 }
 

@@ -46,6 +46,7 @@
 #include "ui_MainWindow.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QUrl>
 #include <QUrlQuery>
@@ -1018,6 +1019,8 @@ void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& e
     }
 
     // the easy way first: name, version, Yahu mods, settings profile. Imports (a URL or file) go straight to the full dialog.
+    // "More options" there opens the full dialog, keeping the chosen profile.
+    QString profile;
     if (url.isEmpty() && extra_info.isEmpty()) {
         YahuCreateDialog easy(this);
         if (easy.exec() == QDialog::Accepted) {
@@ -1042,7 +1045,15 @@ void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& e
                 if (!profile.isEmpty()) {
                     mc->settings()->set(SettingsProfiles::kSetting, profile);
                 }
-                if (yahuMods) {
+                // the mods picked on the page (and Fabric API) were downloaded already; move them in
+                int copied = 0;
+                if (const QString dir = easy.modsDir(); !dir.isEmpty()) {
+                    QDir().mkpath(mc->modsRoot());
+                    for (const QFileInfo& jar : QDir(dir).entryInfoList({ QStringLiteral("*.jar") }, QDir::Files)) {
+                        copied += QFile::copy(jar.absoluteFilePath(), QDir(mc->modsRoot()).filePath(jar.fileName())) ? 1 : 0;
+                    }
+                }
+                if (yahuMods && copied == 0) {
                     const QString error = YahuCreateDialog::installFabricApi(mc->modsRoot(), YahuMods::kMinecraftPrefix);
                     if (!error.isEmpty()) {
                         CustomMessageBox::selectable(this, tr("Yahu mods"),
@@ -1058,6 +1069,7 @@ void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& e
         if (!easy.wantsMoreOptions()) {
             return;
         }
+        profile = easy.profile();
     }
 
     NewInstanceDialog newInstDlg(groupName, url, extra_info, this);
@@ -1075,16 +1087,21 @@ void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& e
             before.insert(APPLICATION->instances()->at(i)->id());
         }
         instanceFromInstanceTask(creationTask);
-        if (fromScratch) {
-            // walk through mods, resource packs, shaders and the settings profile for the instance that was just made
-            for (int i = 0; i < APPLICATION->instances()->count(); i++) {
-                auto* instance = APPLICATION->instances()->at(i);
-                auto* mc = dynamic_cast<MinecraftInstance*>(instance);
-                if (mc && !before.contains(instance->id())) {
-                    InstanceSetupWizard(mc, this).exec();
-                    break;
-                }
+        for (int i = 0; i < APPLICATION->instances()->count(); i++) {
+            auto* instance = APPLICATION->instances()->at(i);
+            auto* mc = dynamic_cast<MinecraftInstance*>(instance);
+            if (!mc || before.contains(instance->id())) {
+                continue;
             }
+            if (!profile.isEmpty()) {
+                // the profile picked on the easy page also counts for modpacks and imports
+                mc->settings()->set(SettingsProfiles::kSetting, profile);
+            }
+            if (fromScratch) {
+                // walk through mods, resource packs, shaders and the settings profile for the instance that was just made
+                InstanceSetupWizard(mc, this).exec();
+            }
+            break;
         }
     }
 }
@@ -2042,7 +2059,7 @@ void MainWindow::showEvent(QShowEvent* event)
         m_frameStyled = true;
         const HWND hwnd = reinterpret_cast<HWND>(winId());
         const LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE);
-        SetWindowLongPtr(hwnd, GWL_STYLE, style | WS_THICKFRAME | WS_CAPTION | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+        SetWindowLongPtr(hwnd, GWL_STYLE, (style & ~WS_MAXIMIZEBOX) | WS_THICKFRAME | WS_CAPTION | WS_MINIMIZEBOX | WS_SYSMENU);  // no maximize: a launcher doesn't need it
         SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 }

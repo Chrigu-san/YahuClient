@@ -30,6 +30,8 @@
 #include <QApplication>
 #include <QDir>
 #include <QEventLoop>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -41,10 +43,12 @@
 #include <QUrlQuery>
 
 #include <algorithm>
+#include <iterator>
 
 #include "BuildConfig.h"
 
 #include "Application.h"
+#include "InstanceImportTask.h"
 #include "meta/Index.h"
 #include "meta/Version.h"
 #include "meta/VersionList.h"
@@ -53,13 +57,25 @@
 #include "minecraft/YahuMods.h"
 #include "ui/dialogs/SettingsProfilesDialog.h"
 
+#include "YahuModPicker.h"
 #include "YahuStyle.h"
 
 using namespace YahuStyle;
 
 namespace {
 const QString kMinecraft = QStringLiteral("net.minecraft");
-const QString kFabric = QStringLiteral("net.fabricmc.fabric-loader");
+// the mod loaders on offer: their name in mod searches, on the button, and their uid in the launcher's metadata
+struct Loader {
+    const char* id;
+    const char* label;
+    const char* uid;
+};
+constexpr Loader kLoaders[] = { { "", "None", "" },
+                                { "fabric", "Fabric", "net.fabricmc.fabric-loader" },
+                                { "quilt", "Quilt", "org.quiltmc.quilt-loader" },
+                                { "forge", "Forge", "net.minecraftforge" },
+                                { "neoforge", "NeoForge", "net.neoforged" } };
+constexpr int kDefaultLoader = 1;  // Fabric: the Yahu mods and most mods run on it
 constexpr int kCards = 4;
 
 QLabel* heading(const QString& text, QWidget* parent)
@@ -87,18 +103,26 @@ YahuCreateDialog::YahuCreateDialog(QWidget* parent) : QDialog(parent)
     setMinimumSize(900, 620);  // big enough to always open as a page
 
     const QColor a = accent;
-    setStyleSheet(QStringLiteral(
-                      "QPushButton#yahuChoice { text-align: left; padding: 14px 18px; border-radius: 16px; font-weight: 600;"
-                      " background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); }"
-                      "QPushButton#yahuChoice:hover { background: rgba(255,255,255,0.10); }"
-                      "QPushButton#yahuChoice:checked { background: rgba(%1,%2,%3,0.22); border: 2px solid rgb(%1,%2,%3); }"
+    // with Fluid Glass the version cards come from the app's glass stylesheet; only their shape is set here
+    const QString choice = fluid ? QStringLiteral("QPushButton#yahuChoice { text-align: left; padding: 14px 18px; font-weight: 600; }")
+                                 : QStringLiteral(
+                                       "QPushButton#yahuChoice { text-align: left; padding: 14px 18px; border-radius: 16px; font-weight: 600;"
+                                       " background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); }"
+                                       "QPushButton#yahuChoice:hover { background: rgba(255,255,255,0.10); }"
+                                       "QPushButton#yahuChoice:checked { background: rgba(%1,%2,%3,0.22); border: 2px solid rgb(%1,%2,%3); }")
+                                       .arg(a.red())
+                                       .arg(a.green())
+                                       .arg(a.blue());
+    setStyleSheet(choice + QStringLiteral(
                       "QLineEdit#yahuName { font-size: 17px; padding: 12px 14px; border-radius: 12px; }"
                       "QPushButton#yahuCreate { padding: 12px 34px; border-radius: 12px; font-size: 15px; }"
-                      "QPushButton#yahuMore { background: transparent; border: none; color: %4; padding: 8px 4px; }"
-                      "QPushButton#yahuMore:hover { color: %5; }")
-                      .arg(a.red())
-                      .arg(a.green())
-                      .arg(a.blue())
+                      "QPushButton#yahuMore { background: transparent; border: none; color: %1; padding: 8px 4px; }"
+                      "QPushButton#yahuMore:hover { color: %2; }"
+                      "QPushButton#yahuAdd { padding: 6px 10px; border-radius: 10px; }"
+                      "QPushButton#yahuLoader { padding: 8px 16px; border-radius: 12px; }"
+                      "QPushButton#yahuLoader:checked, QPushButton#yahuAdd:checked { background: rgba(139,92,246,0.45);"
+                      " border: 1px solid rgba(196,181,253,0.45); }"
+                      "QPushButton#yahuAdd:checked { background: rgba(139,92,246,0.45); border: 1px solid rgba(196,181,253,0.45); }")
                       .arg(muted.name(), text.name()));
 
     auto* outer = new QVBoxLayout(this);
@@ -173,7 +197,35 @@ YahuCreateDialog::YahuCreateDialog(QWidget* parent) : QDialog(parent)
     col->addLayout(otherRow);
     col->addSpacing(14);
 
-    // 3. Yahu mods
+    // 3. mod loader: one click, the newest build for the version is picked automatically
+    col->addWidget(heading(tr("Mod loader"), column));
+    {
+        auto* row = new QHBoxLayout;
+        row->setSpacing(8);
+        m_loaders = new QButtonGroup(this);
+        m_loaders->setExclusive(true);
+        for (int i = 0; i < int(std::size(kLoaders)); ++i) {
+            auto* b = new QPushButton(tr(kLoaders[i].label), column);
+            b->setObjectName(QStringLiteral("yahuLoader"));
+            b->setCheckable(true);
+            b->setChecked(i == kDefaultLoader);
+            b->setCursor(Qt::PointingHandCursor);
+            m_loaders->addButton(b, i);
+            row->addWidget(b);
+        }
+        row->addStretch(1);
+        connect(m_loaders, &QButtonGroup::idClicked, this, [this] {
+            watchLoader();
+            if (m_version) {
+                m_picker->setTarget(m_version->descriptor(), loader());
+            }
+            updateState();
+        });
+        col->addLayout(row);
+    }
+    col->addSpacing(14);
+
+    // 4. Yahu mods
     col->addWidget(heading(tr("Yahu mods"), column));
     m_yahu = new QCheckBox(tr("Turn on Yahu mods: HUD, zoom, freelook, fullbright and the Yahu menu (Right Shift)"), column);
     m_yahu->setChecked(true);
@@ -181,6 +233,25 @@ YahuCreateDialog::YahuCreateDialog(QWidget* parent) : QDialog(parent)
     col->addWidget(m_yahu);
     m_yahuHint = hint(QString(), column);
     col->addWidget(m_yahuHint);
+    col->addSpacing(14);
+
+    // 3b. any other mod, found and added right here
+    col->addWidget(heading(tr("Mods"), column));
+    col->addWidget(hint(tr("Add any mod with one click. Only mods made for this version show up, and what they need comes along."), column));
+    m_picker = new YahuModPicker(column);
+    connect(m_picker, &YahuModPicker::picksChanged, this, &YahuCreateDialog::updateState);
+    connect(m_picker, &YahuModPicker::progress, this, [this](const QString& text) { m_status->setText(text); });
+    connect(m_picker, &YahuModPicker::finished, this, [this](const QString& error) {
+        if (error.isEmpty()) {
+            accept();
+            return;
+        }
+        m_modsDir.reset();
+        m_status->setText(error);
+        m_create->setEnabled(true);
+        m_create->setText(tr("Create"));
+    });
+    col->addWidget(m_picker);
     col->addSpacing(14);
 
     // 4. settings profile
@@ -205,7 +276,19 @@ YahuCreateDialog::YahuCreateDialog(QWidget* parent) : QDialog(parent)
     // footer: the rest of the options, then the one big button
     auto* footer = new QHBoxLayout;
     footer->setContentsMargins(24, 8, 24, 4);
-    auto* more = new QPushButton(tr("Import, modpacks and more options…"), this);
+    auto* import = new QPushButton(tr("Import a modpack file…"), this);
+    import->setObjectName(QStringLiteral("yahuMore"));
+    import->setCursor(Qt::PointingHandCursor);
+    connect(import, &QPushButton::clicked, this, [this] {
+        const QString file = QFileDialog::getOpenFileName(this, tr("Import a modpack"), QString(),
+                                                          tr("Modpacks (*.zip *.mrpack);;All files (*)"));
+        if (!file.isEmpty()) {
+            m_importFile = file;
+            accept();
+        }
+    });
+    footer->addWidget(import);
+    auto* more = new QPushButton(tr("More options…"), this);
     more->setObjectName(QStringLiteral("yahuMore"));
     more->setCursor(Qt::PointingHandCursor);
     connect(more, &QPushButton::clicked, this, [this] {
@@ -220,7 +303,7 @@ YahuCreateDialog::YahuCreateDialog(QWidget* parent) : QDialog(parent)
     m_create->setObjectName(QStringLiteral("yahuCreate"));
     m_create->setDefault(true);
     m_create->setCursor(Qt::PointingHandCursor);
-    connect(m_create, &QPushButton::clicked, this, &QDialog::accept);
+    connect(m_create, &QPushButton::clicked, this, &YahuCreateDialog::create);
     footer->addWidget(m_create);
     outer->addLayout(footer);
 
@@ -248,8 +331,70 @@ void YahuCreateDialog::loadVersions()
         }
     };
     watch(kMinecraft, &m_minecraftLoaded);
-    watch(kFabric, &m_fabricLoaded);
+    watchLoader();
     fillVersions();
+}
+
+void YahuCreateDialog::watchLoader()
+{
+    const QString uid = QString::fromLatin1(kLoaders[qMax(0, m_loaders->checkedId())].uid);
+    if (uid.isEmpty() || m_loadedLoaders.contains(uid)) {
+        return;
+    }
+    auto list = APPLICATION->metadataIndex()->get(uid);
+    if (list->isLoaded()) {
+        m_loadedLoaders << uid;
+        return;
+    }
+    auto task = list->getLoadTask();
+    connect(task.get(), &Task::finished, this, [this, list, uid] {
+        if (list->isLoaded()) {
+            m_loadedLoaders << uid;
+        }
+        updateState();
+    });
+    if (!task->isRunning()) {
+        task->start();
+    }
+}
+
+QString YahuCreateDialog::loader() const
+{
+    return QString::fromLatin1(kLoaders[qMax(0, m_loaders->checkedId())].id);
+}
+
+BaseVersion::Ptr YahuCreateDialog::loaderVersion() const
+{
+    const QString uid = QString::fromLatin1(kLoaders[qMax(0, m_loaders->checkedId())].uid);
+    if (uid.isEmpty() || !m_version || !m_loadedLoaders.contains(uid)) {
+        return {};
+    }
+    // a loader build fits when it does not pin Minecraft (Fabric, Quilt) or pins exactly this version (Forge, NeoForge);
+    // the recommended one wins, otherwise the newest
+    auto list = APPLICATION->metadataIndex()->get(uid);
+    BaseVersion::Ptr newest;
+    for (int i = 0; i < list->count(); ++i) {
+        auto v = std::dynamic_pointer_cast<Meta::Version>(list->at(i));
+        if (!v) {
+            continue;
+        }
+        bool fits = true;
+        for (const auto& req : v->requiredSet()) {
+            if (req.uid == kMinecraft && !req.equalsVersion.isEmpty()) {
+                fits = req.equalsVersion == m_version->descriptor();
+            }
+        }
+        if (!fits) {
+            continue;
+        }
+        if (v->isRecommended()) {
+            return v;
+        }
+        if (!newest) {
+            newest = v;
+        }
+    }
+    return newest;
 }
 
 void YahuCreateDialog::fillVersions()
@@ -335,6 +480,7 @@ void YahuCreateDialog::choose(BaseVersion::Ptr version)
     if (!m_nameEdited) {
         m_name->setText(tr("Minecraft %1").arg(version->descriptor()));
     }
+    m_picker->setTarget(version->descriptor(), loader());
     updateState();
 }
 
@@ -353,7 +499,31 @@ void YahuCreateDialog::refreshProfiles(const QString& select)
 
 bool YahuCreateDialog::wantsYahuMods() const
 {
-    return m_yahu->isEnabled() && m_yahu->isChecked();
+    return m_importFile.isEmpty() && m_yahu->isEnabled() && m_yahu->isChecked() && loader() == QLatin1String("fabric");
+}
+
+QString YahuCreateDialog::modsDir() const
+{
+    return m_modsDir ? m_modsDir->path() : QString();
+}
+
+void YahuCreateDialog::create()
+{
+    const bool fabricApi = loader() == QLatin1String("fabric") || loader() == QLatin1String("quilt");
+    if (loader().isEmpty() || (!wantsYahuMods() && m_picker->picks().isEmpty())) {
+        accept();
+        return;
+    }
+    // the mods come down while the page stays open, so a mod without a build for this version can still be removed
+    m_modsDir = std::make_unique<QTemporaryDir>();
+    if (!m_modsDir->isValid()) {
+        m_modsDir.reset();
+        accept();
+        return;
+    }
+    m_create->setEnabled(false);
+    m_create->setText(tr("Downloading…"));
+    m_picker->download(m_modsDir->path(), fabricApi);
 }
 
 QString YahuCreateDialog::profile() const
@@ -365,15 +535,20 @@ void YahuCreateDialog::updateState()
 {
     const bool yahuVersion = m_version && (m_version->descriptor() == YahuMods::kMinecraftPrefix ||
                                            m_version->descriptor().startsWith(YahuMods::kMinecraftPrefix + QLatin1Char('.')));
-    m_yahu->setEnabled(yahuVersion);
-    m_yahuHint->setText(yahuVersion ? tr("Fabric and Fabric API are installed for you.")
-                                    : tr("Yahu mods are made for Minecraft %1. Pick that version to use them.").arg(YahuMods::kMinecraftPrefix));
+    const bool fabric = loader() == QLatin1String("fabric");
+    m_yahu->setEnabled(yahuVersion && fabric);
+    m_yahuHint->setText(!yahuVersion ? tr("Yahu mods are made for Minecraft %1. Pick that version to use them.").arg(YahuMods::kMinecraftPrefix)
+                        : !fabric    ? tr("Yahu mods run on Fabric. Pick Fabric above to use them.")
+                                     : tr("Fabric API is installed for you."));
 
+    const QString uid = QString::fromLatin1(kLoaders[qMax(0, m_loaders->checkedId())].uid);
     QString status;
     if (!m_minecraftLoaded) {
         status = tr("Loading versions…");
-    } else if (wantsYahuMods() && !m_fabricLoaded) {
-        status = tr("Loading Fabric…");
+    } else if (!uid.isEmpty() && !m_loadedLoaders.contains(uid)) {
+        status = tr("Loading %1…").arg(m_loaders->checkedButton()->text());
+    } else if (!uid.isEmpty() && m_version && !loaderVersion()) {
+        status = tr("%1 has no build for Minecraft %2 yet.").arg(m_loaders->checkedButton()->text(), m_version->descriptor());
     }
     m_status->setText(status);
     m_create->setEnabled(m_version && status.isEmpty() && !m_name->text().trimmed().isEmpty());
@@ -384,14 +559,17 @@ InstanceTask* YahuCreateDialog::extractTask()
     if (!m_version) {
         return nullptr;
     }
+    if (!m_importFile.isEmpty()) {
+        auto* task = new InstanceImportTask(QUrl::fromLocalFile(m_importFile), true, parentWidget());
+        task->setName(QFileInfo(m_importFile).completeBaseName());
+        task->setIcon(QStringLiteral("default"));
+        return task;
+    }
     InstanceTask* task = nullptr;
-    if (wantsYahuMods()) {
-        auto fabric = APPLICATION->metadataIndex()->get(kFabric);
-        BaseVersion::Ptr loader = fabric->getRecommended();
-        if (!loader && fabric->count() > 0) {
-            loader = fabric->at(0);
-        }
-        task = loader ? new VanillaCreationTask(m_version, kFabric, loader) : new VanillaCreationTask(m_version);
+    const QString uid = QString::fromLatin1(kLoaders[qMax(0, m_loaders->checkedId())].uid);
+    const BaseVersion::Ptr loaderBuild = loaderVersion();
+    if (!uid.isEmpty() && loaderBuild) {
+        task = new VanillaCreationTask(m_version, uid, loaderBuild);
     } else {
         task = new VanillaCreationTask(m_version);
     }

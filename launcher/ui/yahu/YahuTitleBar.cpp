@@ -49,8 +49,16 @@ bool YahuTitleBar::eventFilter(QObject* watched, QEvent* event)
 
 QRect YahuTitleBar::buttonRect(Button b) const
 {
-    // from the right edge: close, maximize, minimize
-    const int fromRight = ButtonCount - b;
+    // just minimize and close, on the right: a launcher has no use for a maximized window
+    if (b == Maximize) {
+        return {};
+    }
+    if (fluid) {
+        const int size = 30, gap = 6, top = (height() - size) / 2;
+        return QRect(width() - 10 - size - (b == Minimize ? size + gap : 0), top, size, size);
+    }
+    // from the right edge: close, minimize
+    const int fromRight = b == Close ? 1 : 2;
     return QRect(width() - fromRight * kButtonWidth, 0, kButtonWidth, height());
 }
 
@@ -94,9 +102,7 @@ void YahuTitleBar::mousePressEvent(QMouseEvent* event)
 
 void YahuTitleBar::mouseDoubleClickEvent(QMouseEvent* event)
 {
-    if (event->button() == Qt::LeftButton && buttonAt(event->position().toPoint()) == None) {
-        m_window->isMaximized() ? m_window->showNormal() : m_window->showMaximized();
-    }
+    QWidget::mouseDoubleClickEvent(event);  // no maximize on double click either
 }
 
 void YahuTitleBar::mouseReleaseEvent(QMouseEvent* event)
@@ -127,7 +133,67 @@ void YahuTitleBar::mouseReleaseEvent(QMouseEvent* event)
     }
 }
 
-void YahuTitleBar::paintEvent(QPaintEvent*)
+void YahuTitleBar::paintEvent(QPaintEvent* event)
+{
+    if (fluid) {
+        paintFluid();
+        return;
+    }
+    paintBlack(event);
+}
+
+void YahuTitleBar::paintFluid()
+{
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    paintAurora(p, rect(), this);
+
+    const bool active = m_window->isActiveWindow() || window()->isActiveWindow();
+
+    // logo and name on the left
+    QIcon(QStringLiteral(":/yahu/logo.svg")).paint(&p, QRect(14, (height() - 20) / 2, 20, 20));
+    QFont f = font();
+    f.setWeight(QFont::DemiBold);
+    p.setFont(f);
+    p.setPen(withAlpha(text, active ? 0.9 : 0.5));
+    p.drawText(QRect(42, 0, 200, height()), Qt::AlignVCenter | Qt::AlignLeft, QStringLiteral("Yahu Client"));
+
+    // minimize and close: small glass buttons that light up under the mouse (close in a soft red)
+    for (const Button b : { Minimize, Close }) {
+        const QRectF r = QRectF(buttonRect(b)).adjusted(0.5, 0.5, -0.5, -0.5);
+        const bool hot = m_hover == b, down = m_down == b;
+        p.setPen(Qt::NoPen);
+        if (hot && b == Close) {
+            QLinearGradient red(r.topLeft(), r.bottomLeft());
+            red.setColorAt(0.0, QColor(0xF8, 0x71, 0x71, down ? 200 : 235));
+            red.setColorAt(1.0, QColor(0xDC, 0x26, 0x26, down ? 200 : 235));
+            p.setBrush(red);
+        } else {
+            QLinearGradient glass(r.topLeft(), r.bottomLeft());
+            glass.setColorAt(0.0, withAlpha(Qt::white, hot ? (down ? 0.12 : 0.20) : 0.08));
+            glass.setColorAt(1.0, withAlpha(Qt::white, hot ? 0.08 : 0.03));
+            p.setBrush(glass);
+        }
+        p.drawRoundedRect(r, 10, 10);
+        QLinearGradient rim(r.topLeft(), r.bottomLeft());
+        rim.setColorAt(0.0, withAlpha(Qt::white, hot ? 0.22 : 0.10));
+        rim.setColorAt(1.0, withAlpha(Qt::white, 0.05));
+        p.setPen(QPen(QBrush(rim), 1.0));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(r, 10, 10);
+
+        const QPointF c = r.center();
+        p.setPen(QPen(hot ? QColor(Qt::white) : withAlpha(text, active ? 0.8 : 0.45), 1.5, Qt::SolidLine, Qt::RoundCap));
+        if (b == Close) {
+            p.drawLine(c + QPointF(-4.5, -4.5), c + QPointF(4.5, 4.5));
+            p.drawLine(c + QPointF(4.5, -4.5), c + QPointF(-4.5, 4.5));
+        } else {
+            p.drawLine(c + QPointF(-5, 0), c + QPointF(5, 0));
+        }
+    }
+}
+
+void YahuTitleBar::paintBlack(QPaintEvent*)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
@@ -153,6 +219,9 @@ void YahuTitleBar::paintEvent(QPaintEvent*)
     for (int i = 0; i < ButtonCount; ++i) {
         const Button b = Button(i);
         const QRect r = buttonRect(b);
+        if (r.isEmpty()) {
+            continue;
+        }
         const bool hot = m_hover == b;
         if (hot) {
             // rounded pills, like the window controls on a Mac, instead of hard blocks

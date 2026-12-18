@@ -45,6 +45,8 @@ class YahuTitleBar : public QWidget {
 
    private:
     QRect buttonRect(Button b) const;
+    void paintFluid();
+    void paintBlack(QPaintEvent* event);
 
     QWidget* m_window;
     Button m_hover = None;

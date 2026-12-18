@@ -395,6 +395,53 @@ QProgressBar {
 QProgressBar::chunk { background: @accent; border-radius: 5px; }
 )QSS");
 
+    if (fluid) {
+        // Liquid Glass controls: clear pills with a bright top edge (light from above) and a vivid accent gradient for the main
+        // button; inputs sit a little sunk into the glass
+        qss += QStringLiteral(R"QSS(
+QPushButton {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255,255,255,0.20), stop:1 rgba(255,255,255,0.07));
+    border: 1px solid rgba(255,255,255,0.08); border-top-color: rgba(255,255,255,0.20); border-bottom-color: rgba(255,255,255,0.10);
+    border-radius: 14px; padding: 8px 18px; color: #ffffff;
+}
+QPushButton:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255,255,255,0.28), stop:1 rgba(255,255,255,0.12));
+    border-top-color: rgba(255,255,255,0.28);
+}
+QPushButton:pressed { background: rgba(255,255,255,0.08); border-top-color: rgba(255,255,255,0.25); }
+QPushButton:default {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #B794FF, stop:0.5 #8B5CF6, stop:1 #6D28D9);
+    border: 1px solid rgba(255,255,255,0.14); border-top-color: rgba(255,255,255,0.32); color: #ffffff;
+}
+QPushButton:default:hover { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #C7A8FF, stop:0.5 #9F75FF, stop:1 #7C3AED); }
+QPushButton:default:pressed { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #9A74F0, stop:1 #5B21B6); }
+QPushButton:default:disabled, QPushButton:disabled { background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.35); border-color: rgba(255,255,255,0.08); }
+QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {
+    background: rgba(10,6,30,0.35); border: 1px solid rgba(255,255,255,0.07); border-top-color: rgba(0,0,0,0.35);
+    border-bottom-color: rgba(255,255,255,0.10); border-radius: 12px; color: #ffffff;
+}
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QComboBox:focus { border: 1px solid #A78BFA; }
+QListView, QTreeView, QTableView, QListWidget, QTreeWidget, QTableWidget, QTabWidget::pane, QGroupBox {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); border-top-color: rgba(255,255,255,0.12);
+    border-radius: 16px;
+}
+QCheckBox::indicator:checked, QListView::indicator:checked, QTreeView::indicator:checked {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #B794FF, stop:1 #7C3AED); border-color: rgba(255,255,255,0.25);
+}
+QMenu, QComboBox QAbstractItemView, QToolTip { background: #14111F; border: 1px solid rgba(255,255,255,0.10); }
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal { background: rgba(255,255,255,0.28); }
+QPushButton#yahuChoice {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255,255,255,0.14), stop:1 rgba(255,255,255,0.04));
+    border: 1px solid rgba(255,255,255,0.07); border-top-color: rgba(255,255,255,0.18); border-radius: 18px;
+}
+QPushButton#yahuChoice:hover { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255,255,255,0.22), stop:1 rgba(255,255,255,0.08)); }
+QPushButton#yahuChoice:checked {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(167,139,250,0.45), stop:1 rgba(109,40,217,0.40));
+    border: 1px solid rgba(183,148,255,0.45); border-top-color: rgba(255,255,255,0.30);
+}
+QPushButton#yahuMore { background: transparent; border: none; }
+)QSS");
+    }
     // longer names first, so "@accentHi" isn't read as "@accent" + "Hi"
     const QList<std::pair<QString, QColor>> tokens = {
         { "@raisedHi", raisedHi },  { "@raised", raised },        { "@surface", surface },    { "@lineHi", lineHi },

@@ -43,7 +43,7 @@ inline QColor faint{ 0x6E, 0x78, 0x9A };
 inline QColor accent{ 0x6C, 0xD8, 0x3E };    // grass
 inline QColor accentHi{ 0x9C, 0xF0, 0x6C };
 inline QColor accentLo{ 0x3E, 0x9A, 0x22 };
-inline const QColor gold{ 0xFF, 0xC9, 0x4A };      // highlights, running games, shop
+inline QColor gold{ 0xFF, 0xC9, 0x4A };            // highlights, running games, shop (lavender with Fluid Glass)
 inline const QColor danger{ 0xFF, 0x5A, 0x5F };
 
 // Block colors for the things that should be told apart at a glance (navigation, panels, tabs).
@@ -79,6 +79,16 @@ inline bool fluid = false;
 // `depth` darkens it (0 clear, 1 black); a violet-to-blue sheen in screen space keeps neighbouring panes seamless, and a
 // fine grain keeps the gradients free of banding.
 void paintGlass(QPainter& p, const QRect& target, const class QWidget* w, qreal depth = 0.45);
+
+// Liquid Glass (Fluid Glass palette), in the spirit of Apple's: a vivid aurora of violet, pink, blue and cyan fills the
+// window, and panels float over it as clear glass. paintAurora() draws the part of the window's aurora under `target`
+// (w's coordinates), at full pixel resolution, so every widget lines up into one picture.
+void paintAurora(QPainter& p, const QRectF& target, const class QWidget* w);
+// A floating pane of liquid glass: soft shadow, the aurora behind it slightly magnified (refraction), a frosted tint
+// (`tint`: how dark), a sheen on top, a glowing inner edge and a fine specular rim, bright top-left and bottom-right.
+// `glow` tints the rim (e.g. the accent for the selected card); invalid for white.
+void paintLiquidGlass(QPainter& p, const QRectF& r, qreal radius, const class QWidget* w, qreal tint = 0.22, const QColor& glow = {},
+                      bool shadow = true);
 
 // Every palette the player can pick, the default ("overworld") first.
 QList<Palette> palettes();

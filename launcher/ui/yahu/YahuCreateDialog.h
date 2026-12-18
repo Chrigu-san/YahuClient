@@ -18,6 +18,10 @@
 
 #include <QDialog>
 #include <QList>
+#include <QSet>
+#include <QTemporaryDir>
+
+#include <memory>
 
 #include "BaseVersion.h"
 
@@ -45,6 +49,9 @@ class YahuCreateDialog : public QDialog {
     bool wantsYahuMods() const;
     // The player asked for the full dialog instead.
     bool wantsMoreOptions() const { return m_more; }
+    // Where the picked mods (and Fabric API) were downloaded to before the page closed; empty if none. The caller copies the
+    // files into the new instance's mods folder.
+    QString modsDir() const;
 
     // Downloads Fabric API for this Minecraft version from Modrinth into the mods folder. Returns an error text, or an empty
     // string on success. Blocks (with a wait cursor) for the few seconds it takes.
@@ -56,12 +63,22 @@ class YahuCreateDialog : public QDialog {
     void choose(BaseVersion::Ptr version);
     void refreshProfiles(const QString& select = {});
     void updateState();
+    // the chosen mod loader: "" (none), "fabric", "quilt", "forge", "neoforge"
+    QString loader() const;
+    // the newest build of the chosen loader that fits the chosen Minecraft version (null if none, or still loading)
+    BaseVersion::Ptr loaderVersion() const;
+    void watchLoader();
+    void create();
 
     QLineEdit* m_name = nullptr;
     QButtonGroup* m_cards = nullptr;
     QList<QPushButton*> m_cardButtons;
     QComboBox* m_other = nullptr;
+    QButtonGroup* m_loaders = nullptr;
     QCheckBox* m_yahu = nullptr;
+    class YahuModPicker* m_picker = nullptr;
+    std::unique_ptr<QTemporaryDir> m_modsDir;
+    QString m_importFile;
     QLabel* m_yahuHint = nullptr;
     QComboBox* m_profile = nullptr;
     QPushButton* m_create = nullptr;
@@ -72,5 +89,5 @@ class YahuCreateDialog : public QDialog {
     bool m_nameEdited = false;
     bool m_more = false;
     bool m_minecraftLoaded = false;
-    bool m_fabricLoaded = false;
+    QSet<QString> m_loadedLoaders;  // meta uids whose version lists are here
 };
