@@ -45,7 +45,7 @@ public final class PackControls {
 		public void extract(GuiGraphicsExtractor g, Font font, int mouseX, int mouseY, float seconds) {
 			super.extract(g, font, mouseX, mouseY, seconds);
 			int fx = fieldX(), fw = fieldW(), fy = y + 3, fh = ROW - 6;
-			Glass.pane(g, fx, fy, fw, fh, 6, Glass.FILL_DARK, focused ? Theme.ACCENT_HI : Glass.EDGE, 1f);
+			Glass.pane(g, fx, fy, fw, fh, 3, Glass.FILL_DARK, focused ? Theme.ACCENT_HI : Glass.EDGE, 1f);
 			String text = get.get();
 			boolean caret = focused && (System.currentTimeMillis() / 500) % 2 == 0;
 			String shown = text.isEmpty() && !focused ? "Type to search" : text + (caret ? "|" : "");
@@ -141,7 +141,7 @@ public final class PackControls {
 			for (int i = 0; i < list.size(); i++) {
 				Modrinth.Hit hit = list.get(i);
 				int cy = cardY(i);
-				Glass.pane(g, x, cy, w, CARD, 4, 0x2814181F, 0x1CFFFFFF, 1f);
+				Glass.pane(g, x, cy, w, CARD, 4, 0xC00A0B0F, 0x1CFFFFFF, 1f);
 
 				int textW = w - BUTTON_W - 22;
 				g.text(font, clip(font, hit.title(), textW), x + 8, cy + 6, Theme.TEXT, false);
@@ -160,7 +160,7 @@ public final class PackControls {
 				boolean over = inside(mouseX, mouseY, bx, by, BUTTON_W, 18) && (p == null || p.state() != Modrinth.State.INSTALLING);
 				hot[i] = Theme.approach(hot[i], over ? 1 : 0, seconds, 18);
 				boolean done = p != null && p.state() == Modrinth.State.DONE;
-				Glass.pane(g, bx, by, BUTTON_W, 18, 6, Theme.mix(done ? 0x3040C080 : Glass.FILL, Glass.FILL_HOT, hot[i]), Theme.mix(done ? 0x6040C080 : Glass.EDGE, Glass.EDGE_HOT, hot[i]), 1f);
+				Glass.pane(g, bx, by, BUTTON_W, 18, 3, Theme.mix(done ? 0x3040C080 : Glass.FILL, Glass.FILL_HOT, hot[i]), Theme.mix(done ? 0x6040C080 : Glass.EDGE, Glass.EDGE_HOT, hot[i]), 1f);
 				var text = Theme.ui(label);
 				g.text(font, text, Math.round(bx + BUTTON_W / 2f - font.width(text) / 2f), by + 5, done ? Theme.GOOD : Theme.TEXT, false);
 				if (p != null && p.state() == Modrinth.State.FAILED) {

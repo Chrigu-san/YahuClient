@@ -375,9 +375,13 @@ public class YahuMod implements ClientModInitializer {
 	private ModEntry menuMod() {
 		YahuConfig.Menu m = config.menu;
 		List<Control> controls = List.of(
-				new Control.Section("Glass"),
+				new Control.Section("Winter"),
+				new Control.Choice<>("Snow and lights", () -> Arrays.asList(net.yahuclient.mod.config.Season.values()), z -> z.label, () -> m.winter, z -> m.winter = z),
+				new Control.Note(() -> "Auto: snow from December to February, Christmas lights until January 6."),
+				new Control.Section("Buttons"),
 				new Control.Choice<>("Rain", () -> List.of(0, 1, 2), r -> r == 0 ? "Off" : r == 1 ? "Light" : "Strong", () -> m.rain, r -> m.rain = r),
 				new Control.Toggle("Lean towards the cursor", () -> m.tilt, b -> m.tilt = b),
+				new Control.Note(() -> net.yahuclient.mod.winter.Winter.on() ? "No rain in winter: it snows." : ""),
 				new Control.Section("Main menu"),
 				new Control.Toggle("Classic panorama (1.18)", () -> m.classicPanorama, b -> {
 					m.classicPanorama = b;
@@ -389,7 +393,7 @@ public class YahuMod implements ClientModInitializer {
 				new Control.Note(() -> net.yahuclient.mod.ui.ClassicPanorama.ready()
 						? "The 1.18 panorama is shown in black and white."
 						: "The 1.18 panorama is downloaded once from Mojang, then shown in black and white."));
-		return new ModEntry("Menu", "Glass and rain", "The look of Minecraft's menus: glass buttons with rain running down them, leaning towards the cursor, and the classic panorama behind. Off: Minecraft's own menus (this menu keeps its look).",
+		return new ModEntry("Menu", "Steel, snow and rain", "The look of Minecraft's menus: steel buttons that lean towards the cursor, snow in winter, rain the rest of the year. Off: Minecraft's own menus (this one keeps its look).",
 				0xFF9AA3B5, "◆", () -> m.glass, b -> m.glass = b, controls, null, null);
 	}
 

@@ -220,8 +220,8 @@ public class YahuLookGameTest implements FabricClientGameTest {
 		context.getInput().pressKey(InputConstants.KEY_RSHIFT);
 		context.waitForScreen(YahuScreen.class);
 		context.waitTicks(20);
-		shot("menu-grid");
-		String[] pages = {"hud", "crosshair", "lyrics", "skybox", "inventory"};
+		shot("menu-open");
+		String[] pages = {"hud", "crosshair", "lyrics", "skybox", "inventory", "packs", "menu"};
 		for (int i = 0; i < pages.length; i++) {
 			int page = i;
 			context.runOnClient(mc -> ((YahuScreen) mc.gui.screen()).select(page));

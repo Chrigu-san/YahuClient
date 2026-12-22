@@ -94,8 +94,8 @@ public class YahuClientGameTest implements FabricClientGameTest {
 		context.getInput().pressKey(InputConstants.KEY_RSHIFT);
 		context.waitForScreen(YahuScreen.class);
 		context.waitTicks(10);
-		context.takeScreenshot("yahu-menu-grid");
-		String[] pages = {"hud", "crosshair", "lyrics", "skybox", "inventory", "packs"};
+		context.takeScreenshot("yahu-menu-open");
+		String[] pages = {"hud", "crosshair", "lyrics", "skybox", "inventory", "packs", "menu"};
 		for (int page = 0; page < pages.length; page++) {
 			int p = page;
 			context.runOnClient(mc -> ((YahuScreen) mc.gui.screen()).select(p));
@@ -119,9 +119,7 @@ public class YahuClientGameTest implements FabricClientGameTest {
 		});
 		context.waitTicks(15);
 		context.takeScreenshot("yahu-menu-crosshair-scrolled");
-		// Esc goes from a mod's settings back to the grid, then closes the menu
-		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
-		context.waitTicks(5);
+		// Esc closes the menu
 		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 		context.waitForScreen(TitleScreen.class);
 

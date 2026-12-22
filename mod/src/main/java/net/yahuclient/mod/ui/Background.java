@@ -39,12 +39,29 @@ public final class Background {
 	public static void tint(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean inWorld) {
 		// a neutral dark veil over the blurred picture (the panorama is black and white), so nothing behind the glass
 		// shouts; a little darker towards the top and bottom
-		float k = inWorld ? .5f : .4f;
+		float k = inWorld ? .58f : .42f;
 		g.fill(x, y, x + w, y + h, Theme.alpha(0xFF05060A, k));
 		int band = Math.max(24, h / 4);
 		g.fillGradient(x, y, x + w, y + band, Theme.alpha(0xFF000000, 0.3f), 0x00000000);
 		g.fillGradient(x, y + h - band, x + w, y + h, 0x00000000, Theme.alpha(0xFF000000, 0.4f));
 	}
+
+	private static boolean snowed;
+
+	/** A new frame begins: snow may fall once in it. */
+	public static void newFrame() {
+		snowed = false;
+	}
+
+	/** In winter: snow over a background that covers the whole screen (lists draw backgrounds of their own, without snow). */
+	public static void snow(GuiGraphicsExtractor g, int w, int h) {
+		if (snowed || w < g.guiWidth() || h < g.guiHeight() || !net.yahuclient.mod.winter.Winter.on()) {
+			return;
+		}
+		snowed = true;
+		net.yahuclient.mod.winter.Winter.snowfall(g, w, h, 1f);
+	}
+
 	private static void lights(GuiGraphicsExtractor g, int x, int y, int w, int h, float strength) {
 		double t = seconds();
 		float size = Math.max(w, h);

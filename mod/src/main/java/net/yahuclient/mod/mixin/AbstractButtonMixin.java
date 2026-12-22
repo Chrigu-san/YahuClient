@@ -21,7 +21,7 @@ import net.yahuclient.mod.ui.Theme;
 import net.yahuclient.mod.ui.TitleLayout;
 
 /**
- * Every button, in every menu, is a glass button: it leans to the cursor, sinks while pressed and rain runs down it.
+ * Every button, in every menu, is a steel button: it leans to the cursor, sinks while pressed and rain runs down it.
  * Its label is drawn here too, on the glass, so it leans with it. Icon buttons keep the warp open until their icon is
  * drawn (SpriteIconButtonMixin), so the icon leans as well.
  */
@@ -66,13 +66,13 @@ public abstract class AbstractButtonMixin extends AbstractWidget.WithInactiveMes
 	private void label(GuiGraphicsExtractor g, GlassFx.State s, int x, int y, int w, int h) {
 		var font = Minecraft.getInstance().font;
 		String text = getMessage().getString();
-		if (font.width(Theme.ui(text)) > w - 8) {
-			while (text.length() > 1 && font.width(Theme.ui(text + "…")) > w - 8) {
+		if (font.width(Theme.bold(text)) > w - 8) {
+			while (text.length() > 1 && font.width(Theme.bold(text + "…")) > w - 8) {
 				text = text.substring(0, text.length() - 1);
 			}
 			text = text.stripTrailing() + "…";
 		}
-		var line = Theme.ui(text);
+		var line = Theme.bold(text);
 		int color = isActive() ? Theme.mix(0xFFDFE2E9, 0xFFF2F4F8, s.hover()) : 0x80C8CCD4;
 		int tx = Math.round(x + (w - font.width(line)) / 2f), ty = y + (h - 8) / 2;
 		GlassFx.label(g, x + w / 2f, y + h / 2f, () -> g.text(font, line, tx, ty, Theme.alpha(color, alpha), false));

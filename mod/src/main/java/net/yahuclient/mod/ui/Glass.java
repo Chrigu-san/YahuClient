@@ -3,16 +3,16 @@ package net.yahuclient.mod.ui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * Smoked glass over a dark, blurred background: slate fills you can see through, a fine light edge one screen pixel thin,
- * small corners. Quiet on purpose, so nothing in the menu shouts; only our own entries carry a violet tint.
+ * Black steel over a dark, blurred background: nearly solid slabs with hard cut corners and a fine edge one screen pixel
+ * thin. Violet is the only accent, for what is chosen or under the mouse.
  */
 public final class Glass {
-	public static final int FILL = 0x7A2A303C;
-	public static final int FILL_HOT = 0x9A3A4254;
-	public static final int FILL_DIM = 0x50202530;
-	public static final int FILL_DARK = 0x8C10131A;   // text fields: a darker pane
-	public static final int EDGE = 0x33FFFFFF;
-	public static final int EDGE_HOT = 0x80FFFFFF;
+	public static final int FILL = 0xD81A1D25;
+	public static final int FILL_HOT = 0xEC2A2D3B;
+	public static final int FILL_DIM = 0x90101217;
+	public static final int FILL_DARK = 0xE007080B;   // text fields and tracks: sunk in
+	public static final int EDGE = 0x24FFFFFF;
+	public static final int EDGE_HOT = 0xC08B6CFF;
 	public static final int TINT = 0xFF8B6CFF;        // the accent, for tinted glass
 	public static final float RADIUS = 4;
 
@@ -30,7 +30,7 @@ public final class Glass {
 	/** A big panel: a darker pane with a soft shadow. */
 	public static void panel(GuiGraphicsExtractor g, float x, float y, float w, float h, float r, float alpha) {
 		Draw.shadow(g, x, y, w, h, r, 0.6f * alpha);
-		pane(g, x, y, w, h, r, 0xB0141820, 0x2AFFFFFF, alpha);
+		pane(g, x, y, w, h, r, 0xF00C0D12, 0x22FFFFFF, alpha);
 	}
 
 	/** A glass button. */
@@ -44,6 +44,6 @@ public final class Glass {
 
 	/** A glass button tinted in the accent: our own entries. */
 	public static void tinted(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean hot, float alpha) {
-		pane(g, x, y, w, h, RADIUS, Theme.alpha(TINT, hot ? 0.62f : 0.42f), hot ? 0xB0D2C6FF : 0x70B9A8FF, alpha);
+		pane(g, x, y, w, h, RADIUS, hot ? 0xF06B4CE6 : 0xF04B34A8, hot ? 0xD0D2C6FF : 0x70B9A8FF, alpha);
 	}
 }
