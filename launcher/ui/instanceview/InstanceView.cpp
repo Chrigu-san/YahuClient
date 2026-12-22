@@ -166,11 +166,43 @@ void InstanceView::animationTick()
         m_introClock.invalidate();
     }
 
-    viewport()->update();
-
-    if (!hoverMoving && !introRunning && !anyInstanceRunning()) {
-        m_animationTimer.stop();
+    if (hoverMoving || introRunning) {
+        viewport()->update();
+        m_animationTimer.setInterval(16);
+        return;
     }
+    if (m_animationTimer.interval() == 16) {
+        viewport()->update();  // the last step of what just moved
+    }
+    if (!window()->isActiveWindow() || !pulseRunning()) {
+        // behind the game nothing moves: the launcher must not take processor time from it
+        m_animationTimer.stop();
+        m_animationTimer.setInterval(16);
+        return;
+    }
+    m_animationTimer.setInterval(50);
+}
+
+bool InstanceView::pulseRunning()
+{
+    bool any = false;
+    for (int i = 0; model() && i < model()->rowCount(); ++i) {
+        const auto index = model()->index(i, 0);
+        auto instance = (BaseInstance*)index.data(InstanceList::InstancePointerRole).value<void*>();
+        if (instance && instance->isRunning()) {
+            viewport()->update(visualRect(index));
+            any = true;
+        }
+    }
+    return any;
+}
+
+void InstanceView::changeEvent(QEvent* event)
+{
+    if (event->type() == QEvent::ActivationChange && window()->isActiveWindow() && anyInstanceRunning()) {
+        ensureAnimating();
+    }
+    QAbstractItemView::changeEvent(event);
 }
 
 void InstanceView::leaveEvent(QEvent* event)

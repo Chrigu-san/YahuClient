@@ -183,7 +183,7 @@ void YahuSidebar::tick()
 
     update();
     // the avatar's status dot breathes, so keep a slow heartbeat going while visible
-    if (!moving && !isVisible()) {
+    if (!moving && (!isVisible() || !window()->isActiveWindow())) {
         m_timer.stop();
     } else {
         m_timer.setInterval(moving ? 16 : 66);

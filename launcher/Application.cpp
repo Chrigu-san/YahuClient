@@ -655,6 +655,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("IconTheme", QString());
         m_settings->registerSetting("ApplicationTheme", QString());
         m_settings->registerSetting("YahuPalette", QStringLiteral("fluid"));
+        m_settings->registerSetting("YahuWinter", QStringLiteral("auto"));  // snow in the launcher: auto (December to February), on, off
         m_settings->registerSetting("YahuLastProfile", QString());
         m_settings->registerSetting("BackgroundCat", QString("kitteh"));
 

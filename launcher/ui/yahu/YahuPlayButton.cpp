@@ -112,6 +112,8 @@ void YahuPlayButton::changeEvent(QEvent* event)
     if (event->type() == QEvent::EnabledChange) {
         updateBreathing();
         update();
+    } else if (event->type() == QEvent::ActivationChange) {
+        updateBreathing();
     }
     QAbstractButton::changeEvent(event);
 }
@@ -130,7 +132,8 @@ void YahuPlayButton::hideEvent(QHideEvent* event)
 
 void YahuPlayButton::updateBreathing()
 {
-    if (isVisible() && (isEnabled() || m_mode == Mode::Running)) {
+    // only in the window being used: behind the game it must not take processor time
+    if (isVisible() && window()->isActiveWindow() && (isEnabled() || m_mode == Mode::Running)) {
         m_breathTimer.start();
     } else {
         m_breathTimer.stop();

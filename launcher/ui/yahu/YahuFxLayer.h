@@ -24,8 +24,8 @@
 #include <QTimer>
 #include <QWidget>
 
-// A click-through layer on top of the whole window for a small, quick click effect: a pixel square that opens up
-// around the click and fades.
+// A click-through layer on top of the whole window: a small ring that opens up around every click, and in winter a little
+// snow. The snow only falls while the launcher is in front and no game runs; behind a game it must not cost anything.
 class YahuFxLayer : public QWidget {
     Q_OBJECT
    public:
@@ -33,6 +33,9 @@ class YahuFxLayer : public QWidget {
 
     // A bigger square for something that matters (e.g. pressing Play), at a global position.
     static void burst(const QPoint& globalPos);
+
+    // The snow setting changed: start or stop it.
+    static void refreshWinter();
 
    protected:
     void paintEvent(QPaintEvent* event) override;
@@ -46,12 +49,27 @@ class YahuFxLayer : public QWidget {
         qreal maxRadius;
     };
 
+    struct Flake {
+        QPointF at;
+        qreal radius;
+        qreal speed;  // pixels per second
+        qreal phase;  // of its sway
+        qreal alpha;
+    };
+
     void spawnRing(const QPointF& at, qreal size);
     void tick();
     QRect dirtyRect() const;
+    void updateSnow();
+    void fall();
 
     QList<Ring> m_rings;
     QRect m_lastDirty;
     QTimer m_timer;
     QElapsedTimer m_frame;
+
+    bool m_winter = false;
+    QList<Flake> m_flakes;
+    QTimer m_snowTimer;
+    QElapsedTimer m_snowFrame;
 };

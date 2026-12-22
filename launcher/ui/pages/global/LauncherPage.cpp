@@ -40,6 +40,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include "LauncherPage.h"
+#include "ui/yahu/YahuFxLayer.h"
 #include "ui/yahu/YahuStyle.h"
 #include "ui_LauncherPage.h"
 
@@ -90,6 +91,16 @@ LauncherPage::LauncherPage(QWidget* parent) : QWidget(parent), ui(new Ui::Launch
         hint->setProperty("yahuHint", true);
         row->addWidget(hint, 1);
         ui->verticalLayout_2->insertLayout(0, row);
+
+        auto* winterRow = new QHBoxLayout;
+        winterRow->addWidget(new QLabel(tr("Snow")));
+        m_winter = new QComboBox;
+        m_winter->addItem(tr("In winter"), "auto");
+        m_winter->addItem(tr("Always"), "on");
+        m_winter->addItem(tr("Never"), "off");
+        winterRow->addWidget(m_winter);
+        winterRow->addStretch(1);
+        ui->verticalLayout_2->insertLayout(1, winterRow);
     }
 
     ui->sortingModeGroup->setId(ui->sortByNameBtn, Sort_Name);
@@ -250,6 +261,10 @@ void LauncherPage::applySettings()
         }
     }
     auto* s = APPLICATION->settings();
+    if (m_winter) {
+        s->set("YahuWinter", m_winter->currentData().toString());
+        YahuFxLayer::refreshWinter();
+    }
 
     // Updates
     if (APPLICATION->updater()) {
@@ -338,6 +353,9 @@ void LauncherPage::loadSettings()
         m_palette->setCurrentIndex(index >= 0 ? index : 0);
     }
     auto* s = APPLICATION->settings();
+    if (m_winter) {
+        m_winter->setCurrentIndex(qMax(0, m_winter->findData(s->get("YahuWinter").toString())));
+    }
     // Updates
     if (APPLICATION->updater()) {
         ui->autoUpdateCheckBox->setChecked(APPLICATION->updater()->getAutomaticallyChecksForUpdates());
