@@ -24,7 +24,7 @@ public abstract class StyleMixin {
 	@Inject(method = "getFont", at = @At("HEAD"), cancellable = true)
 	private void yahu$menuFont(CallbackInfoReturnable<FontDescription> cir) {
 		if (font == null && MenuFont.active()) {
-			cir.setReturnValue(net.yahuclient.mod.ui.Theme.uiFont());
+			cir.setReturnValue(((Style) (Object) this).isBold() ? net.yahuclient.mod.ui.Theme.uiBoldFont() : net.yahuclient.mod.ui.Theme.uiFont());
 		}
 	}
 }

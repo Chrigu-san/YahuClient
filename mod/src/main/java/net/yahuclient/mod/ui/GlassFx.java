@@ -157,6 +157,11 @@ public final class GlassFx {
 			return;
 		}
 		float[] p = w.project(cx, cy);
+		if (Math.abs(p[2] - 1) < 0.0015f) {
+			// at rest: exactly in place, so the text stays sharp
+			Warp.flat(draw);
+			return;
+		}
 		Warp.flat(() -> {
 			g.pose().pushMatrix();
 			g.pose().translate(p[0], p[1]);

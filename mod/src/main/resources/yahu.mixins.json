@@ -21,7 +21,13 @@
 		"GuiTextRenderStateMixin",
 		"ReloadableTextureMixin",
 		"ScreenMixin",
+		"KeyBindsListMixin",
+		"KeyBindsScreenMixin",
+		"KeyEntryAccessor",
+		"KeyEntryMixin",
+		"MenuTabButtonMixin",
 		"OptionsBlurMixin",
+		"PaginatedAdvancementsMixin",
 		"PlainTextButtonMixin",
 		"SelectionListMixin",
 		"SkyRendererMixin",
@@ -30,7 +36,10 @@
 		"StyleAccessor",
 		"StyleMixin",
 		"TitleScreenCornerMixin",
-		"TitleScreenLookMixin"
+		"TitleScreenLookMixin",
+		"ToastManagerMixin",
+		"TrueTypeGlyphProviderDefinitionMixin",
+		"TrueTypeGlyphProviderMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

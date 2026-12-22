@@ -19,9 +19,15 @@ public abstract class GuiTextRenderStateMixin {
 		return MenuFont.active() ? MenuFont.wrap(text) : text;
 	}
 
+	// dark text on panels that are dark glass here
+	@ModifyVariable(method = "<init>", at = @At("HEAD"), argsOnly = true, ordinal = 2)
+	private static int yahu$onDarkGlass(int color) {
+		return net.yahuclient.mod.ui.TextTint.fix(color);
+	}
+
 	// no hard one-pixel drop shadow under menu text: it makes smooth text look pixelated
 	@ModifyVariable(method = "<init>", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private static boolean yahu$noShadow(boolean dropShadow) {
-		return MenuFont.active() ? false : dropShadow;
+		return MenuFont.dropsShadow() ? false : dropShadow;
 	}
 }

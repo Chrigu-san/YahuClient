@@ -1,0 +1,13 @@
+{
+	"required": true,
+	"package": "net.yahuclient.mod.test.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"MessageBoxMixin",
+		"OptionsVolumeMixin",
+		"WindowHiddenMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

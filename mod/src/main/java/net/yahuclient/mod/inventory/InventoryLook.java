@@ -52,6 +52,51 @@ public final class InventoryLook {
 		return config().enabled && config().containers;
 	}
 
+	public static boolean countsOn() {
+		return config().enabled && config().smoothCounts;
+	}
+
+	/** Whether the open container's panel is dark, so its text has to be light. */
+	public static boolean darkPanel() {
+		return redrawnThisFrame;
+	}
+
+	/** The dark version of a container texture that isn't redrawn from its slots; null leaves it as it is. */
+	public static Identifier darkContainer(Identifier texture) {
+		if (!containersOn()) {
+			return null;
+		}
+		Identifier dark = ContainerTint.dark(texture);
+		if (dark != null) {
+			redrawnThisFrame = true;
+		}
+		return dark;
+	}
+
+	/**
+	 * A stack number in the corner of its slot: bold, with a dark edge all around, so it reads on any item. Colors in the
+	 * text stay (some mods and Minecraft itself write "0" in red or yellow).
+	 */
+	public static void count(GuiGraphicsExtractor g, String text, int x, int y) {
+		var font = Minecraft.getInstance().font;
+		String plain = net.minecraft.ChatFormatting.stripFormatting(text);
+		var number = Theme.count(text);
+		float scale = Draw.scale();
+		// flush right on whole screen pixels, half a GUI pixel inside the slot
+		float width = font.getSplitter().stringWidth(number);
+		float left = Math.round((x + 16.5f - width) * scale) / scale;
+		g.pose().pushMatrix();
+		g.pose().translate(left, y + 8.5f);
+		g.text(font, Theme.countEdge(plain), 0, 0, 0xE0080A10, false);
+		g.text(font, number, 0, 0, 0xFFFFFFFF, false);
+		g.pose().popMatrix();
+	}
+
+	/** A small button inside a container (recipe book, stonecutter, loom, beacon). */
+	public static void smallButton(GuiGraphicsExtractor g, float x, float y, float w, float h, boolean chosen, boolean hot) {
+		Glass.pane(g, x, y, w, h, 3, chosen ? 0x80806AD8 : hot ? 0x5CFFFFFF : 0x2CFFFFFF, chosen ? 0xC0C6B8FF : hot ? 0x90FFFFFF : 0x38FFFFFF, 1f);
+	}
+
 	// --- styles ---
 
 	private static float radius(float size) {
@@ -185,9 +230,18 @@ public final class InventoryLook {
 	 * Draws the panel of the open container screen in place of its texture: once per frame, on the blit at the top of
 	 * the screen (a chest's texture comes in two blits, the second is only skipped).
 	 */
-	public static boolean replaceContainerTexture(GuiGraphicsExtractor g, Identifier texture, int x, int y) {
-		if (!containersOn() || !simpleContainer(texture)) {
+	public static boolean replaceContainerTexture(GuiGraphicsExtractor g, Identifier texture, int x, int y, int w, int h, int textureWidth) {
+		if (!containersOn() || !"minecraft".equals(texture.getNamespace())) {
 			return false;
+		}
+		if (texture.getPath().equals("textures/gui/recipe_book.png") && w == 147 && h == 166) {
+			panel(g, "recipe book", x, y, w, h);
+			Glass.pane(g, x + 23, y + 12, 83, 16, 3, 0x70080A10, 0x24FFFFFF, 1f);
+			g.item(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SPYGLASS), x + 6, y + 12);
+			return true;
+		}
+		if (!simpleContainer(texture)) {
+			return texture.getPath().startsWith("textures/gui/container/") && glassContainer(g, texture, x, y, w, h, textureWidth);
 		}
 		if (!(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen)) {
 			return false;
@@ -211,6 +265,34 @@ public final class InventoryLook {
 		} else if (texture.getPath().endsWith("crafting_table.png")) {
 			arrow(g, left + 90, top + 35);
 		}
+		return true;
+	}
+
+	/** The other containers: our panel and slots, and on it what is special about the texture (see ContainerTint.details). */
+	private static boolean glassContainer(GuiGraphicsExtractor g, Identifier texture, int x, int y, int w, int h, int textureWidth) {
+		if (!(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen)) {
+			return false;
+		}
+		var access = (AbstractContainerScreenAccessor) screen;
+		if (x != access.yahu$leftPos() || y != access.yahu$topPos() || w != access.yahu$imageWidth() || h != access.yahu$imageHeight()) {
+			return false;
+		}
+		java.util.List<int[]> slots = new java.util.ArrayList<>();
+		for (Slot slot : screen.getMenu().slots) {
+			if (slot.isActive()) {
+				slots.add(new int[] { slot.x, slot.y });
+			}
+		}
+		ContainerTint.Details details = ContainerTint.details(texture, w, h, textureWidth, slots);
+		if (details == null) {
+			return false;
+		}
+		redrawnThisFrame = true;
+		panel(g, screen, x, y, w, h);
+		for (int[] box : details.slots()) {
+			slot(g, x + box[0], y + box[1], box[2]);
+		}
+		g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, details.texture(), x, y, 0, 0, w, h, w, h);
 		return true;
 	}
 

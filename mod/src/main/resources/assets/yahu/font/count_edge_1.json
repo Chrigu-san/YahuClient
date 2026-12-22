@@ -1,0 +1,6 @@
+{
+  "providers": [
+    { "type": "ttf", "file": "yahu:count_edge.ttf", "size": 10, "oversample": 2.0, "shift": [0, 1] },
+    { "type": "reference", "id": "minecraft:default" }
+  ]
+}

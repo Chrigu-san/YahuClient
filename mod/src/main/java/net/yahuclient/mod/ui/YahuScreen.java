@@ -22,6 +22,7 @@ public class YahuScreen extends Screen {
 	private static final Object PANEL_KEY = new Object();
 	private static final int CARD_MIN_W = 104;
 	private static final int CARD_H = 66;
+	private static final int CARD_H_SHORT = 48;  // without the line that says what the mod does
 	private static final int GAP = 8;
 	private static final int PREVIEW_H = 70;
 	private static final int HEADER = 40;
@@ -86,7 +87,7 @@ public class YahuScreen extends Screen {
 			return height - 24;
 		}
 		int rows = (mods.size() + columns() - 1) / columns();
-		return Math.min(height - 24, HEADER + 4 + rows * (CARD_H + GAP) - GAP + 16);
+		return Math.min(height - 24, HEADER + 4 + rows * (cardH() + GAP) - GAP + 16);
 	}
 
 	private int closeX() {
@@ -123,12 +124,22 @@ public class YahuScreen extends Screen {
 		return (innerW() - GAP * (cols - 1)) / cols;
 	}
 
+	/** Taglines only when every card has room for its own, so the cards stay alike. */
+	private boolean tags() {
+		int room = cardW() - 16;
+		return mods.stream().allMatch(m -> font.width(Theme.ui(m.tagline())) <= room);
+	}
+
+	private int cardH() {
+		return tags() ? CARD_H : CARD_H_SHORT;
+	}
+
 	private int cardX(int i) {
 		return innerX() + (i % columns()) * (cardW() + GAP);
 	}
 
 	private int cardY(int i) {
-		return contentTop() + 4 + (i / columns()) * (CARD_H + GAP) - Math.round(scroll);
+		return contentTop() + 4 + (i / columns()) * (cardH() + GAP) - Math.round(scroll);
 	}
 
 	private static final int BACK = 20;
@@ -196,40 +207,39 @@ public class YahuScreen extends Screen {
 		float rise = (1 - Theme.easeOutCubic(page)) * 6;
 		scroll = Theme.approach(scroll, scrollTarget, dt, 14);
 		int rows = (mods.size() + columns() - 1) / columns();
-		contentHeight = 4 + rows * (CARD_H + GAP);
+		contentHeight = 4 + rows * (cardH() + GAP);
 		scrollTarget = Math.max(0, Math.min(scrollTarget, Math.max(0, contentHeight - (contentBottom() - contentTop()))));
 		g.enableScissor(panelX(), contentTop() - 2, panelX() + panelW(), contentBottom());
 		int cw = cardW();
-		// taglines only when every card has room for its own, so the cards stay alike
-		boolean tags = mods.stream().allMatch(m -> font.width(Theme.ui(m.tagline())) <= cw - 16);
+		boolean tags = tags();
 		boolean pressed = minecraft.mouseHandler.isLeftPressed();
 		for (int i = 0; i < mods.size(); i++) {
 			ModEntry mod = mods.get(i);
 			int x = cardX(i), y = Math.round(cardY(i) + rise);
-			boolean hot = inside(mouseX, mouseY, x, y, cw, CARD_H);
+			boolean hot = inside(mouseX, mouseY, x, y, cw, cardH());
 			// a glass card like the main menu's buttons: it leans to the cursor and the rain runs down it
-			GlassFx.State s = GlassFx.begin(g, mod, x, y, cw, CARD_H, hot, hot && pressed, 7);
-			GlassFx.button(g, s, x, y, cw, CARD_H, false, false, fade, RADIUS);
+			GlassFx.State s = GlassFx.begin(g, mod, x, y, cw, cardH(), hot, hot && pressed, 7);
+			GlassFx.button(g, s, x, y, cw, cardH(), false, false, fade, RADIUS);
 			float t = cardOn[i];
-			boolean barHot = inside(mouseX, mouseY, x + cw - 34, y + CARD_H - 20, 30, 16);
+			boolean barHot = inside(mouseX, mouseY, x + cw - 34, y + cardH() - 20, 30, 16);
 			int cx = x, cy = y;
-			GlassFx.label(g, x + cw / 2f, y + CARD_H / 2f, () -> {
+			GlassFx.label(g, x + cw / 2f, y + cardH() / 2f, () -> {
 				// the mod's sign in its color, its name, what it does
 				var icon = Theme.display(mod.icon());
 				g.text(font, icon, cx + 10, cy + 10, Theme.alpha(Theme.mix(0xFF6C7280, mod.color(), .35f + .65f * t), fade), false);
-				g.text(font, Theme.ui(mod.name()), cx + 24, cy + 10, Theme.alpha(0xFFE2E5EB, fade), false);
+				g.text(font, Theme.bold(mod.name()), cx + 24, cy + 10, Theme.alpha(0xFFE2E5EB, fade), false);
 				if (tags) {
 					g.text(font, Theme.ui(mod.tagline()), cx + 10, cy + 24, Theme.alpha(0xFF8F95A1, fade), false);
 				}
 				// along the bottom: on or off, and the switch
-				Draw.hairline(g, cx + 8, cx + cw - 8, cy + CARD_H - 23, Theme.alpha(0x14FFFFFF, fade));
+				Draw.hairline(g, cx + 8, cx + cw - 8, cy + cardH() - 23, Theme.alpha(0x14FFFFFF, fade));
 				if (mod.enabled() == null) {
-					g.text(font, Theme.ui("Open"), cx + 10, cy + CARD_H - 16, Theme.alpha(0xFF8F95A1, fade), false);
+					g.text(font, Theme.ui("Open"), cx + 10, cy + cardH() - 16, Theme.alpha(0xFF8F95A1, fade), false);
 					return;
 				}
-				Draw.circle(g, cx + 12, cy + CARD_H - 12, 2, Theme.alpha(Theme.mix(0xFF5A606C, 0xFF4EE0A4, t), fade));
-				g.text(font, Theme.ui(mod.enabled().get() ? "On" : "Off"), cx + 18, cy + CARD_H - 16, Theme.alpha(Theme.mix(0xFF8F95A1, 0xFFCFEFDF, t), fade), false);
-				Control.switchAt(g, cx + cw - 32, cy + CARD_H - 17.5f, t, barHot ? 1 : 0);
+				Draw.circle(g, cx + 12, cy + cardH() - 12, 2, Theme.alpha(Theme.mix(0xFF5A606C, 0xFF4EE0A4, t), fade));
+				g.text(font, Theme.ui(mod.enabled().get() ? "On" : "Off"), cx + 18, cy + cardH() - 16, Theme.alpha(Theme.mix(0xFF8F95A1, 0xFFCFEFDF, t), fade), false);
+				Control.switchAt(g, cx + cw - 32, cy + cardH() - 17.5f, t, barHot ? 1 : 0);
 			});
 			GlassFx.end();
 		}
@@ -362,9 +372,9 @@ public class YahuScreen extends Screen {
 			int cw = cardW();
 			for (int i = 0; i < mods.size(); i++) {
 				int x = cardX(i), y = cardY(i);
-				if (inside(mx, my, x, y, cw, CARD_H)) {
+				if (inside(mx, my, x, y, cw, cardH())) {
 					ModEntry mod = mods.get(i);
-					if (mod.enabled() != null && inside(mx, my, x + cw - 34, y + CARD_H - 20, 30, 16)) {
+					if (mod.enabled() != null && inside(mx, my, x + cw - 34, y + cardH() - 20, 30, 16)) {
 						mod.setEnabled().accept(!mod.enabled().get());
 						save.run();
 					} else {

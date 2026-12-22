@@ -149,6 +149,7 @@ public final class Rain {
 		}
 		float hx = clipW / 2f, hy = clipH / 2f, mx = clipX + hx, my = clipY + hy;
 		float cr = Math.min(corner, Math.min(hx, hy));
+		float px = Draw.scale();
 		for (Drop p : drops) {
 			float cx = x + p.x, cy = y + p.y, r = p.r;
 			// distance from the drop's middle to the glass's rounded edge (negative inside); the whole drop must fit
@@ -157,11 +158,8 @@ public final class Rain {
 			if (edge > -(r + .35f)) {
 				continue;
 			}
-			if (r < .26f) {
-				// a fine bead: a faint dark speck with a soft glint, so it reads as water, not as dust
-				Draw.circle(g, cx, cy, Math.max(.22f, r), Theme.alpha(0x2806080E, alpha));
-				Draw.circle(g, cx - r * .2f, cy - r * .25f, Math.max(.14f, r * .5f), Theme.alpha(0x40DCE2EC, alpha));
-				continue;
+			if (r * px < 1.3f) {
+				continue;  // a bead of one or two pixels looks like dust on the glass, not like water
 			}
 			float speed = (float) Math.hypot(p.vx, p.vy);
 			// a small water lens: dark rim, lighter body, a bright glint at the top left; running drops trail a little

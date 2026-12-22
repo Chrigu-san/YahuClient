@@ -3,5 +3,10 @@
   "key.yahu.zoom": "Zoom",
   "key.yahu.freelook": "Freelook",
   "key.yahu.fullbright": "Toggle fullbright",
-  "key.category.yahu.yahu": "Yahu Client"
+  "key.category.yahu.yahu": "Yahu Client",
+  "yahu.keys.search": "Search: action, mod or key",
+  "yahu.keys.shared": "Only shared keys",
+  "yahu.keys.actions": "%s actions on this key",
+  "yahu.keys.none": "No hotkey found",
+  "yahu.keys.none_shared": "No key is used twice"
 }

@@ -35,6 +35,20 @@ fabricApi {
 	}
 }
 
+// the tests run without a window, a sound or an error dialog on the screen (see src/gametest mixins);
+// -PyahuTest=look runs only the look test (menus, hotkeys, containers), -PyahuTest=all or nothing runs everything
+loom {
+	runs {
+		named("clientGameTest") {
+			vmArgs "-Dfabric.noGui=true", "-Djava.awt.headless=true", "-Dyahu.test=${project.findProperty('yahuTest') ?: 'all'}"
+			// -PyahuMods=file: also load the mods listed in that file (one path per line), to test next to other mods
+			if (project.hasProperty('yahuMods')) {
+				vmArgs "-Dfabric.addMods=@${project.property('yahuMods')}"
+			}
+		}
+	}
+}
+
 processResources {
 	def version = project.version
 	inputs.property "version", version

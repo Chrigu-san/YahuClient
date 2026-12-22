@@ -236,17 +236,17 @@ public final class HudRenderer {
 
 		@Override
 		public int height(Font font) {
-			return K * 4 + G * 3 - 4;
+			return K * 4 + G * 3 + 2;
 		}
 
 		private static void key(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, String label, boolean down, int color, boolean shadow, String small) {
 			Glass.pane(g, x, y, w, h, 3, down ? 0xB0FFFFFF : 0x70202530, down ? 0xCCFFFFFF : 0x33FFFFFF, 1f);
 			var text = Theme.ui(label);
 			int tc = down ? 0xFF10131A : color;
-			g.text(font, text, Math.round(x + w / 2f - font.width(text) / 2f), y + (small == null ? (h - 8) / 2 : 3), tc, false);
+			g.text(font, text, Math.round(x + w / 2f - font.width(text) / 2f), y + (small == null ? (h - 8) / 2 : 4), tc, false);
 			if (small != null) {
 				var t = Theme.ui(small);
-				g.text(font, t, Math.round(x + w / 2f - font.width(t) / 2f), y + h - 9, down ? 0xFF3A3F4C : 0xFF9AA0AE, false);
+				g.text(font, t, Math.round(x + w / 2f - font.width(t) / 2f), y + h - 11, down ? 0xFF3A3F4C : 0xFF9AA0AE, false);
 			}
 		}
 
@@ -257,9 +257,9 @@ public final class HudRenderer {
 			key(g, font, K + G, K + G, K, K, "S", s, color, shadow, null);
 			key(g, font, 2 * (K + G), K + G, K, K, "D", d, color, shadow, null);
 			int half = (K * 3 + G * 2 - G) / 2;
-			key(g, font, 0, 2 * (K + G), half, K + 2, "LMB", left, color, shadow, Integer.toString(cl));
-			key(g, font, half + G, 2 * (K + G), half, K + 2, "RMB", right, color, shadow, Integer.toString(cr));
-			key(g, font, 0, 3 * (K + G) + 2, K * 3 + G * 2, 8, "", space, color, shadow, null);
+			key(g, font, 0, 2 * (K + G), half, K + 8, "LMB", left, color, shadow, Integer.toString(cl));
+			key(g, font, half + G, 2 * (K + G), half, K + 8, "RMB", right, color, shadow, Integer.toString(cr));
+			key(g, font, 0, 3 * (K + G) + 8, K * 3 + G * 2, 8, "", space, color, shadow, null);
 		}
 	}
 
@@ -381,6 +381,10 @@ public final class HudRenderer {
 			float s = cfg.scale / 100f;
 			int bw = block.width(font) + PAD * 2, bh = block.height(font) + PAD * 2;
 			float x = (g.guiWidth() - bw * s) * cfg.x / 1000f, y = (g.guiHeight() - bh * s) * cfg.y / 1000f;
+			// on whole screen pixels, or text and edges get blurry
+			float px = net.yahuclient.mod.ui.Draw.scale();
+			x = Math.round(x * px) / px;
+			y = Math.round(y * px) / px;
 			g.pose().pushMatrix();
 			g.pose().translate(x, y);
 			g.pose().scale(s, s);

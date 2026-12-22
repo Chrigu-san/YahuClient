@@ -21,7 +21,7 @@ public final class Spaced {
 		int n = 0;
 		for (int i = 0; i < s.length(); ) {
 			int cp = s.codePointAt(i);
-			total += font.width(Component.literal(new String(Character.toChars(cp))).withStyle(style));
+			total += font.getSplitter().stringWidth(Component.literal(new String(Character.toChars(cp))).withStyle(style));
 			i += Character.charCount(cp);
 			n++;
 		}
@@ -43,7 +43,7 @@ public final class Spaced {
 			g.pose().translate(Math.round(cx * scale) / scale, py);
 			g.text(font, letter, 0, 0, color, false);
 			g.pose().popMatrix();
-			cx += font.width(letter) + spacing;
+			cx += font.getSplitter().stringWidth(letter) + spacing;  // the exact width: whole pixels space the letters unevenly
 			i += Character.charCount(cp);
 		}
 	}

@@ -27,6 +27,11 @@ public final class Draw {
 		return s;
 	}
 
+	/** A corner's radius in whole pixels, never more than half the box: overlapping corners would show as a line. */
+	private static int corner(float radius, int w, int h) {
+		return Math.max(0, Math.min(Math.round(radius), Math.min(w, h) / 2));
+	}
+
 	private static void end(GuiGraphicsExtractor g) {
 		g.pose().popMatrix();
 	}
@@ -42,7 +47,7 @@ public final class Draw {
 		}
 		float s = begin(g);
 		int x0 = Math.round(x * s), y0 = Math.round(y * s), x1 = Math.round((x + w) * s), y1 = Math.round((y + h) * s);
-		int r = Math.round(Math.max(0, Math.min(radius * s, Math.min(x1 - x0, y1 - y0) / 2f)));
+		int r = corner(radius * s, x1 - x0, y1 - y0);
 		if (r == 0) {
 			g.fill(x0, y0, x1, y1, color);
 		} else {
@@ -69,7 +74,7 @@ public final class Draw {
 		}
 		float s = begin(g);
 		int x0 = Math.round(x * s), y0 = Math.round(y * s), x1 = Math.round((x + w) * s), y1 = Math.round((y + h) * s);
-		int r = Math.round(Math.max(0, Math.min(radius * s, Math.min(x1 - x0, y1 - y0) / 2f)));
+		int r = corner(radius * s, x1 - x0, y1 - y0);
 		int hh = Math.max(1, y1 - y0);
 		java.util.function.IntUnaryOperator at = yy -> Theme.mix(top, bottom, (yy - y0) / (float) hh);
 		g.fillGradient(x0 + r, y0, x1 - r, y1, top, bottom);
@@ -140,7 +145,7 @@ public final class Draw {
 		}
 		float s = begin(g);
 		int x0 = Math.round(x * s), y0 = Math.round(y * s), x1 = Math.round((x + w) * s), y1 = Math.round((y + h) * s);
-		int r = Math.round(Math.max(0, Math.min(radius * s, Math.min(x1 - x0, y1 - y0) / 2f)));
+		int r = corner(radius * s, x1 - x0, y1 - y0);
 		int edge = Math.max(r, 1);
 		g.fill(x0 + r, y0, x1 - r, y0 + 1, top);
 		g.fill(x0 + r, y1 - 1, x1 - r, y1, color);

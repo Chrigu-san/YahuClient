@@ -25,6 +25,8 @@ own account.
   and the Yahu mod's settings are then the same in every instance on that profile. The **Profiles** button in the side bar
   makes a profile from any instance, exports it to a `.yahuprofile` file and imports one from a friend.
 - **HUD in the game:** The **HUD** page of the Yahu menu has FPS, CPS, ping, coordinates, direction, speed, clock, memory, server, keystrokes, armor status and potion effects as widgets. Move them with **Move widgets...** (drag; right click removes), set size, color, background and shadow for each. Also auto sprint, toggle sneak, zoom (hold **C**), freelook (hold **V**, look around without turning) and fullbright (key **B**). More widgets: combo, item counter, day counter, biome. In singleplayer the game pauses while the Yahu menu is open.
+- **Hotkeys you can find:** Minecraft's *Key Binds* page has a search bar (action, mod or key: type `g` to see what is on
+  G) and the switch **Only shared keys**, which lists just the keys with more than one action, grouped by key.
 - **Packs in the game:** The **Packs** page of the Yahu menu (Right Shift) finds resource packs and shaders on Modrinth and installs them with one click into the instance you are playing.
 - **Update button:** Moves an instance to a new Minecraft version, or just brings its mods to their newest builds, on one
   page. It shows what happens to every mod (Modrinth and CurseForge), adds newly needed ones and turns off those without a
@@ -43,7 +45,7 @@ own account.
   buttons, fields and lists), and gives the main menu a new centered layout: the logo, a short column of slim buttons,
   an icon row at the bottom and a close X in the corner. The Yahu Mods button (in the button column of the title screen and pause menu) or Right Shift opens the Yahu menu with our own mods: a pixel-exact PvP crosshair, karaoke lyrics in the sky for
   the song you play in Spotify or your browser (line by line, word by word or kinetic), and custom skies (a black hole, a
-  real-looking day, golden hour, aurora, nebula, or a picture of your own), plus a hotbar and inventory look in several
+  real-looking day, golden hour, aurora, nebula, or a picture of your own), plus a hotbar and inventory look (every container, smooth stack numbers) in several
   styles.
 - **Sign-in:** Players sign in through the official Microsoft login page in their browser. The launcher receives a token
   only to verify game ownership and start Minecraft. Passwords never pass through the launcher.

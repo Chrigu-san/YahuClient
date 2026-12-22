@@ -117,6 +117,10 @@ public class YahuMod implements ClientModInitializer {
 		if (config.menu.classicPanorama) {
 			net.yahuclient.mod.ui.ClassicPanorama.fetchIfNeeded();
 		}
+		// new resource packs: the dark container panels are made again from their textures
+		net.fabricmc.fabric.api.resource.v1.ResourceLoader.get(net.minecraft.server.packs.PackType.CLIENT_RESOURCES).registerReloadListener(
+				Identifier.fromNamespaceAndPath(ID, "dark_containers"),
+				(net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> net.yahuclient.mod.inventory.ContainerTint.reload());
 		String version = FabricLoader.getInstance().getModContainer(ID).map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("dev");
 		lyrics = new LyricsController("YahuClient/" + version + " (https://github.com/Chrigu-san/YahuClient)");
 
@@ -409,7 +413,8 @@ public class YahuMod implements ClientModInitializer {
 				new Control.Section("Where"),
 				new Control.Toggle("Hotbar", () -> v.hotbar, b -> v.hotbar = b),
 				new Control.Toggle("Inventory and chests", () -> v.containers, b -> v.containers = b),
-				new Control.Note(() -> "Restyles your inventory, chests, shulker boxes, dispensers and hoppers. Other blocks keep Minecraft's look."));
+				new Control.Toggle("Smooth stack numbers", () -> v.smoothCounts, b -> v.smoothCounts = b),
+				new Control.Note(() -> "Restyles your inventory and chests, and turns furnaces, anvils, the creative menu and all other blocks dark."));
 		return new ModEntry("Inventory", "Hotbar and chests", "Your hotbar and inventories in a look that matches the Yahu menus: glass, clean, neon or soft, with your own accent color.",
 				0xFF3DDC97, "▦", () -> v.enabled, b -> v.enabled = b, controls,
 				(g, font, x, y, w, h) -> {

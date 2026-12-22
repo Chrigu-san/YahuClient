@@ -42,7 +42,44 @@ public abstract class GuiGraphicsExtractorMixin {
 			cancellable = true)
 	private void yahu$containerPanel(RenderPipeline pipeline, Identifier texture, int x, int y, float u, float v, int width, int height, int srcWidth,
 			int srcHeight, int textureWidth, int textureHeight, int color, CallbackInfo ci) {
-		if (net.yahuclient.mod.inventory.InventoryLook.replaceContainerTexture((GuiGraphicsExtractor) (Object) this, texture, x, y)) {
+		if (net.yahuclient.mod.inventory.InventoryLook.replaceContainerTexture((GuiGraphicsExtractor) (Object) this, texture, x, y, width, height, textureWidth)
+				|| ModernSprites.window((GuiGraphicsExtractor) (Object) this, texture, x, y, width, height)) {
+			ci.cancel();
+			return;
+		}
+		if (net.yahuclient.mod.ui.Look.on() && "minecraft".equals(texture.getNamespace()) && texture.getPath().endsWith("er_separator.png")) {
+			// the bright pixel lines under a header and over a footer: one fine line
+			net.yahuclient.mod.ui.Draw.hairline((GuiGraphicsExtractor) (Object) this, x, x + width, texture.getPath().contains("header") ? y + 1 : y,
+					net.yahuclient.mod.ui.Theme.BORDER);
+			ci.cancel();
+			return;
+		}
+		Identifier dark = net.yahuclient.mod.inventory.InventoryLook.darkContainer(texture);
+		if (dark != null) {
+			((GuiGraphicsExtractor) (Object) this).blit(pipeline, dark, x, y, u, v, width, height, srcWidth, srcHeight, textureWidth, textureHeight, color);
+			ci.cancel();
+		}
+	}
+
+	// a donkey's chest slots: already drawn as glass with the menu's other slots
+	@Inject(method = "blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIIIIIII)V", at = @At("HEAD"),
+			cancellable = true)
+	private void yahu$chestSlots(RenderPipeline pipeline, Identifier sprite, int spriteWidth, int spriteHeight, int textureX, int textureY, int x, int y,
+			int width, int height, int color, CallbackInfo ci) {
+		if (net.yahuclient.mod.inventory.InventoryLook.darkPanel() && sprite.getPath().endsWith("/chest_slots")) {
+			ci.cancel();
+		}
+	}
+
+	// stack numbers in the inventory and the hotbar (see InventoryLook.count)
+	@Inject(method = "itemCount", at = @At("HEAD"), cancellable = true)
+	private void yahu$stackNumber(net.minecraft.client.gui.Font font, net.minecraft.world.item.ItemStack stack, int x, int y, String countText,
+			CallbackInfo ci) {
+		if (net.yahuclient.mod.inventory.InventoryLook.countsOn()) {
+			if (stack.getCount() != 1 || countText != null) {
+				net.yahuclient.mod.inventory.InventoryLook.count((GuiGraphicsExtractor) (Object) this, countText == null ? String.valueOf(stack.getCount()) : countText,
+						x, y);
+			}
 			ci.cancel();
 		}
 	}

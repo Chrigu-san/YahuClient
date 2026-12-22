@@ -97,4 +97,5 @@ Download Link für Spieler, zeigt immer auf die neuste Version:
 - `launcher/ui/themes/YahuTheme.cpp` und `launcher/ui/yahu/YahuStyle.h` Farben und Stil
 - `program_info/win_install.nsi.in` Installer
 - `tests/` Tests (`ctest` im `build` Ordner)
+- `mod/` Mod im Spiel. Unsichtbarer Spieltest mit Screenshots: `gradlew runClientGameTest -PyahuTest=look` (etwa 1 Minute)
 -# Yahu Client ist ein Fork von Prism Launcher und steht unter GPL 3.0. Der Code bleibt öffentlich und die Credits von Prism, PolyMC und MultiMC bleiben drin.
