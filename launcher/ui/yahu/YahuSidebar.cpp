@@ -345,6 +345,27 @@ void YahuSidebar::paintEvent(QPaintEvent*)
         p.drawEllipse(QPointF(0, m_markerY), 30, 30);
     }
 
+    // the selected page: a small glass lens lit in the accent. It glides to the next one and stretches on the way, like a drop
+    if (m_markerY < 0 && m_activePage >= 0) {
+        m_markerY = itemRect(m_activePage).center().y();
+    }
+    if (fluid && m_activePage >= 0) {
+        const QRectF home = itemRect(m_activePage);
+        const qreal way = qMin(qAbs(home.center().y() - m_markerY), 90.0);
+        QRectF lens = home.translated(0, m_markerY - home.center().y());
+        lens.adjust(way * 0.05, -way * 0.22, -way * 0.05, way * 0.22);
+        p.setPen(Qt::NoPen);
+        QLinearGradient fill(lens.topLeft(), lens.bottomRight());
+        fill.setColorAt(0.0, withAlpha(accentHi, 0.42));
+        fill.setColorAt(1.0, withAlpha(accentLo, 0.34));
+        p.setBrush(fill);
+        p.drawPath(rounded(lens, 17));
+        paintLiquidGlass(p, lens, 17, this, 0.0, accent, false);
+        p.setPen(Qt::NoPen);
+        p.setBrush(withAlpha(accent, 0.22));
+        p.drawPath(rounded(lens, 17));
+    }
+
     for (int i = 0; i < m_items.size(); ++i) {
         const Item& item = m_items[i];
         const QRectF r = itemRect(i);
@@ -352,13 +373,7 @@ void YahuSidebar::paintEvent(QPaintEvent*)
         const bool enabled = !item.action || item.action->isEnabled();
         const QColor color = colorOf(i);
 
-        if (active && fluid) {
-            // the selected page: a small glass lens lit in the accent
-            p.setPen(Qt::NoPen);
-            p.setBrush(withAlpha(color, 0.30));
-            p.drawPath(rounded(r, 16));
-            paintLiquidGlass(p, r, 16, this, 0.0, color, false);
-        } else if (active) {
+        if (active && !fluid) {
             p.setPen(Qt::NoPen);
             p.setBrush(mix(raisedHi, color, 0.28));
             p.drawPath(rounded(r, 12));
@@ -418,15 +433,15 @@ void YahuSidebar::paintEvent(QPaintEvent*)
         const QColor statusColor = in ? accent : gold;
 
         // hover ring
-        p.setPen(QPen(withAlpha(statusColor, 0.25 + 0.75 * m_accountHover), 2.0));
+        p.setPen(QPen(withAlpha(statusColor, 0.18 + 0.60 * m_accountHover), 1.5));
         p.setBrush(Qt::NoBrush);
-        p.drawPath(rounded(r.adjusted(-4, -4, 4, 4), 14));
+        p.drawPath(rounded(r.adjusted(-4, -4, 4, 4), 17));
 
         p.setPen(Qt::NoPen);
         p.setBrush(fluid ? withAlpha(Qt::black, 0.25) : raised);
-        p.drawPath(rounded(r, 11));
+        p.drawPath(rounded(r, 13));
         p.save();
-        p.setClipPath(rounded(r, 11));
+        p.setClipPath(rounded(r, 13));
         p.setRenderHint(QPainter::SmoothPixmapTransform, false);  // keep skin faces crisp
         if (in) {
             m_accountAction->icon().paint(&p, r.toRect());

@@ -76,7 +76,13 @@ struct VisualGroup {
     int totalHeight() const;
 
     /// height of the group header, in pixels
-    static int headerHeight();
+    int headerHeight() const;
+
+    /// a library without any groups needs no header, the bar above names it already
+    bool headless() const;
+
+    /// collapsed by the player, and not opened for a search
+    bool closed() const;
 
     /// height of the group content, in pixels
     int contentHeight() const;

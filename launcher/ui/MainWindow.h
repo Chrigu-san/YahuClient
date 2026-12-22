@@ -59,6 +59,7 @@ class BaseProfilerFactory;
 class InstanceView;
 class KonamiCode;
 class YahuHero;
+class YahuLibraryBar;
 class YahuSidebar;
 class YahuTitleBar;
 class QStackedWidget;
@@ -225,6 +226,9 @@ class MainWindow : public QMainWindow {
 #endif
 
     void refreshCurrentInstance();
+    // Brings the selected instance, or a copy of it, to another Minecraft version or its mods to their newest builds.
+    void updateSelectedInstance();
+    void searchInstances(const QString& text);
 
    private:
     void retranslateUi();
@@ -252,6 +256,9 @@ class MainWindow : public QMainWindow {
     QToolButton* newsLabel = nullptr;
     QLabel* m_statusLeft = nullptr;
     YahuHero* m_hero = nullptr;
+    YahuLibraryBar* m_libraryBar = nullptr;
+    QAction* m_updateInstanceAction = nullptr;
+    bool m_changingSearch = false;
     YahuSidebar* m_sidebar = nullptr;
     YahuTitleBar* m_titleBar = nullptr;
     bool m_frameStyled = false;

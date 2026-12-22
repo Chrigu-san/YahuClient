@@ -37,8 +37,6 @@
 #include <QApplication>
 #include <QDebug>
 #include <QPainter>
-#include <QTextLayout>
-#include <QTextOption>
 #include <QtMath>
 
 #include <QIcon>
@@ -47,41 +45,19 @@
 #include "InstanceList.h"
 #include "InstanceView.h"
 #include "MMCTime.h"
+#include "ui/yahu/YahuInstanceInfo.h"
 #include "ui/yahu/YahuStyle.h"
-
-// Origin: Qt
-static void viewItemTextLayout(QTextLayout& textLayout, int lineWidth, qreal& height, qreal& widthUsed)
-{
-    height = 0;
-    widthUsed = 0;
-    textLayout.beginLayout();
-    QString str = textLayout.text();
-    while (true) {
-        QTextLine line = textLayout.createLine();
-        if (!line.isValid())
-            break;
-        if (line.textLength() == 0)
-            break;
-        line.setLineWidth(lineWidth);
-        line.setPosition(QPointF(0, height));
-        height += line.height();
-        widthUsed = qMax(widthUsed, line.naturalTextWidth());
-    }
-    textLayout.endLayout();
-}
 
 ListViewDelegate::ListViewDelegate(QObject* parent) : QStyledItemDelegate(parent) {}
 
 namespace {
 // Card metrics. The top inset leaves room for the hover lift so it never gets clipped.
-constexpr int kLift = 6;
-constexpr int kPadTop = 16;
+constexpr int kLift = 5;
+constexpr int kHeight = 88;
 constexpr int kIconSize = 56;
-constexpr int kGap = 12;
-constexpr int kMetaHeight = 16;
-constexpr int kPadBottom = 14;
-constexpr int kTextInset = 12;
-constexpr qreal kRadius = 14.0;
+constexpr int kPad = 16;
+constexpr int kTextLeft = kPad + kIconSize + 16;
+constexpr qreal kRadius = 22.0;
 
 qreal easeOutCubic(qreal t)
 {
@@ -92,36 +68,23 @@ qreal easeOutCubic(qreal t)
 QFont cardFont(const QStyleOptionViewItem& option)
 {
     QFont font = option.font;
-    font.setWeight(QFont::Bold);
+    font.setPointSizeF(font.pointSizeF() + 1);
+    font.setWeight(QFont::DemiBold);
     return font;
 }
 
-void drawStatusPixel(QPainter* painter, const QPointF& center, const QColor& color, qreal pulse)
+void drawStatusDot(QPainter* painter, const QPointF& center, const QColor& color, qreal pulse)
 {
-    // pulse in [0, 1): an expanding, fading square around a solid pixel
-    const qreal ring = 4.0 + 7.0 * pulse;
-    painter->setPen(QPen(YahuStyle::withAlpha(color, 0.7 * (1.0 - pulse)), 1.5));
+    // pulse in [0, 1): a ring that opens up and fades around a solid dot
+    const qreal ring = 3.5 + 6.0 * pulse;
+    painter->setPen(QPen(YahuStyle::withAlpha(color, 0.7 * (1.0 - pulse)), 1.4));
     painter->setBrush(Qt::NoBrush);
-    painter->drawRect(QRectF(center.x() - ring, center.y() - ring, ring * 2, ring * 2));
+    painter->drawEllipse(center, ring, ring);
     painter->setPen(Qt::NoPen);
     painter->setBrush(color);
-    painter->drawRect(QRectF(center.x() - 4, center.y() - 4, 8, 8));
+    painter->drawEllipse(center, 3.5, 3.5);
 }
 }  // namespace
-
-static QSize viewItemTextSize(const QStyleOptionViewItem* option)
-{
-    QTextOption textOption;
-    textOption.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-    QTextLayout textLayout;
-    textLayout.setTextOption(textOption);
-    textLayout.setFont(cardFont(*option));
-    textLayout.setText(option->text);
-    QRect bounds(0, 0, InstanceView::kCardWidth - 2 * kTextInset, 600);
-    qreal height = 0, widthUsed = 0;
-    viewItemTextLayout(textLayout, bounds.width(), height, widthUsed);
-    return QSize(qCeil(widthUsed), qCeil(height));
-}
 
 void ListViewDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const
 {
@@ -139,129 +102,119 @@ void ListViewDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     }
     const bool selected = opt.state & QStyle::State_Selected;
     const bool enabled = opt.state & QStyle::State_Enabled;
-    auto instance = (BaseInstance*)index.data(InstanceList::InstancePointerRole).value<void*>();
+    auto* instance = static_cast<BaseInstance*>(index.data(InstanceList::InstancePointerRole).value<void*>());
     const bool running = instance && instance->isRunning();
-    const QColor tone = running ? gold : accent;
+    const bool broken = instance && !running && (instance->hasCrashed() || instance->hasVersionBroken());
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
     painter->setOpacity(intro);
 
-    // a flat block card: it fades and slides in, and lifts a little while hovered; no tilt, glow or shine
-    QRectF card = QRectF(opt.rect).adjusted(2, kLift + 1, -2, -1);
+    // a long tile of glass: it fades and slides in, and rises a little under the mouse
+    QRectF card = QRectF(opt.rect).adjusted(2, kLift, -2, -4);
     card.translate(0, (1.0 - intro) * 18.0 - hover * 3.0);
-    const QPointF center = card.center();
 
     if (fluid && opt.widget) {
-        // a tile of liquid glass; the selected one (gold while playing) glows in its color
-        paintLiquidGlass(*painter, card, kRadius + 8, opt.widget, 0.20 - 0.08 * hover, selected || running ? tone : QColor(), true);
+        paintLiquidGlass(*painter, card, kRadius, opt.widget, 0.24 - 0.10 * hover, selected || running ? accent : QColor(), true);
         if (selected || running) {
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(withAlpha(tone, 0.16));
-            painter->drawPath(rounded(card, kRadius + 8));
+            QLinearGradient tint(card.topLeft(), card.topRight());
+            tint.setColorAt(0.0, withAlpha(accent, 0.30));
+            tint.setColorAt(1.0, withAlpha(accent, 0.07));
+            painter->fillPath(rounded(card, kRadius), tint);
         }
     } else {
-    painter->setPen(Qt::NoPen);
-    painter->setBrush(mix(raised, raisedHi, qMax(hover, selected ? 1.0 : 0.0)));
-    painter->drawPath(rounded(card, kRadius));
-    painter->setRenderHint(QPainter::Antialiasing, false);
-    blockEdges(*painter, card, kRadius, 2.0, 0.8);
-    }
-    if (!fluid && (selected || running)) {
-        // a frame in the accent (gold while playing), inside the card so the grid stays calm
-        const qreal w = 2.0;
-        QPainterPath frame = rounded(card, kRadius) - rounded(card.adjusted(w, w, -w, -w), kRadius - w);
-        painter->setBrush(tone);
-        painter->drawPath(frame);
-    }
-
-    QIcon::Mode mode = enabled ? QIcon::Normal : QIcon::Disabled;
-    QIcon::State state = opt.state & QStyle::State_Open ? QIcon::On : QIcon::Off;
-
-    // the icon sits in a slot, like an item in an inventory: sunk in, dark on top, light at the bottom
-    {
-        const qreal pad = 8.0;
-        const QRectF slot(center.x() - kIconSize / 2.0 - pad, card.top() + kPadTop - pad, kIconSize + pad * 2, kIconSize + pad * 2);
-        if (fluid) {
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(withAlpha(Qt::black, 0.22));
-            painter->drawRoundedRect(slot, 14, 14);
-            const QRectF iconBox(center.x() - kIconSize / 2.0, card.top() + kPadTop, kIconSize, kIconSize);
-            opt.icon.paint(painter, iconBox.toRect(), Qt::AlignCenter, mode, state);
-        } else {
-        painter->setBrush(mix(ink, selected ? tone : ink, 0.12));
-        painter->drawRect(slot);
-        painter->fillRect(QRectF(slot.left(), slot.top(), slot.width(), 2), withAlpha(Qt::black, 0.45));
-        painter->fillRect(QRectF(slot.left(), slot.top(), 2, slot.height()), withAlpha(Qt::black, 0.45));
-        painter->fillRect(QRectF(slot.left(), slot.bottom() - 2, slot.width(), 2), withAlpha(Qt::white, 0.10));
-        painter->fillRect(QRectF(slot.right() - 2, slot.top(), 2, slot.height()), withAlpha(Qt::white, 0.10));
-        painter->setRenderHint(QPainter::Antialiasing, true);
-        const QRectF iconBox(center.x() - kIconSize / 2.0, card.top() + kPadTop, kIconSize, kIconSize);
-        opt.icon.paint(painter, iconBox.toRect(), Qt::AlignCenter, mode, state);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(mix(raised, raisedHi, qMax(hover, selected ? 1.0 : 0.0)));
+        painter->drawPath(rounded(card, kRadius));
+        blockEdges(*painter, card, kRadius, 2.0, 0.8);
+        if (selected || running) {
+            painter->setPen(QPen(running ? gold : accent, 1.5));
+            painter->setBrush(Qt::NoBrush);
+            painter->drawPath(rounded(card.adjusted(1, 1, -1, -1), kRadius - 1));
         }
     }
 
-    // name
-    QRectF textRect = card.adjusted(kTextInset, kPadTop + kIconSize + kGap, -kTextInset, -(kPadBottom + kMetaHeight));
+    // the picture, with round corners that follow those of the card
     {
-        QFont font = cardFont(opt);
-        painter->setFont(font);
-        painter->setPen(enabled ? (selected || hover > 0.5 ? text : mix(muted, text, 0.6)) : faint);
-        QTextOption textOption;
-        textOption.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-        textOption.setTextDirection(opt.direction);
-        textOption.setAlignment(Qt::AlignHCenter);
-        QTextLayout textLayout;
-        textLayout.setTextOption(textOption);
-        textLayout.setFont(font);
-        textLayout.setText(opt.text);
-        qreal width, height;
-        viewItemTextLayout(textLayout, textRect.width(), height, width);
-        for (int i = 0; i < textLayout.lineCount(); ++i) {
-            textLayout.lineAt(i).draw(painter, textRect.topLeft());
-        }
+        const QRectF box(card.left() + kPad, card.center().y() - kIconSize / 2.0, kIconSize, kIconSize);
+        painter->save();
+        painter->setClipPath(rounded(box, 14), Qt::IntersectClip);
+        painter->fillRect(box, withAlpha(Qt::black, 0.20));
+        const qreal zoom = 2.0 * hover;
+        const QPixmap pm = squareIcon(opt.icon, kIconSize, opt.widget ? opt.widget->devicePixelRatioF() : 1.0);
+        painter->drawPixmap(box.adjusted(-zoom, -zoom, zoom, zoom), pm, QRectF(pm.rect()));
+        painter->restore();
+        painter->setPen(QPen(withAlpha(Qt::white, 0.08), 1.0));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawPath(rounded(box.adjusted(0.5, 0.5, -0.5, -0.5), 14));
     }
 
-    // meta line: running state or when it was last played
+    // name, then version and mod loader, then when it was played; the text makes room for the Play button
+    const bool canPlay = instance && !running && instance->canLaunch();
+    const qreal right = card.right() - kPad - (canPlay ? 50.0 * hover : 0.0) - (running ? 18.0 : 0.0);
+    const QRectF area(card.left() + kTextLeft, card.top(), qMax(20.0, right - card.left() - kTextLeft), card.height());
+    const QFont nameFont = cardFont(opt);
+    const QFontMetricsF nm(nameFont);
+    QFont small = opt.font;
+    small.setPointSizeF(small.pointSizeF() - 0.5);
+    const QFontMetricsF sm(small);
+    qreal y = card.center().y() - (nm.height() + 2 + sm.height() * 2 + 1) / 2.0;
+    painter->setFont(nameFont);
+    painter->setPen(enabled ? text : faint);
+    painter->drawText(QPointF(area.left(), y + nm.ascent()), nm.elidedText(opt.text, Qt::ElideRight, area.width()));
+    y += nm.height() + 2;
+    painter->setFont(small);
+    painter->setPen(muted);
+    painter->drawText(QPointF(area.left(), y + sm.ascent()), sm.elidedText(YahuInstanceInfo::of(instance).line(), Qt::ElideRight, area.width()));
+    y += sm.height() + 1;
     if (instance) {
-        QString meta;
-        QColor metaColor = faint;
-        if (running) {
-            meta = QObject::tr("Playing");
-            metaColor = gold;
-        } else if (instance->hasCrashed() || instance->hasVersionBroken()) {
-            meta = QObject::tr("Needs attention");
-            metaColor = danger;
-        } else if (instance->lastLaunch() > 0) {
-            meta = Time::relativeAgo(instance->lastLaunch());
-        } else {
-            meta = QObject::tr("Never played");
-        }
-        QFont metaFont = opt.font;
-        metaFont.setPointSizeF(metaFont.pointSizeF() - 1);
-        painter->setFont(metaFont);
-        painter->setPen(mix(metaColor, metaColor.lighter(130), hover));
-        painter->drawText(QRectF(card.left() + 6, card.bottom() - kPadBottom - kMetaHeight + 2, card.width() - 12, kMetaHeight),
-                          Qt::AlignHCenter | Qt::AlignVCenter, meta);
+        const QString meta = running                       ? QObject::tr("Playing")
+                             : broken                      ? QObject::tr("Needs attention")
+                             : instance->lastLaunch() > 0 ? Time::relativeAgo(instance->lastLaunch())
+                                                           : QObject::tr("Never played");
+        painter->setPen(running ? gold : broken ? danger : mix(faint, muted, 0.35));
+        painter->drawText(QPointF(area.left(), y + sm.ascent()), sm.elidedText(meta, Qt::ElideRight, area.width()));
+    }
+    if (running) {
+        drawStatusDot(painter, QPointF(card.right() - 20, card.center().y()), gold, view ? view->pulsePhase() : 0.0);
+    }
 
-        if (running) {
-            drawStatusPixel(painter, QPointF(card.right() - 15, card.top() + 15), gold, view ? view->pulsePhase() : 0.0);
-        } else if (instance->hasCrashed() || instance->hasVersionBroken()) {
-            drawStatusPixel(painter, QPointF(card.right() - 15, card.top() + 15), danger, 0.0);
+    // Play, right on the card
+    if (canPlay && hover > 0.0) {
+        const QRectF r = InstanceView::playButtonRect(QRectF(opt.rect)).translated((1.0 - hover) * 14.0, 0);
+        const bool hot = view && r.contains(view->cursorPosition());
+        painter->setOpacity(intro * hover);
+        painter->setPen(Qt::NoPen);
+        for (int i = 6; i >= 1; --i) {
+            painter->setBrush(withAlpha(accent, (hot ? 0.07 : 0.035) * (1.0 - i / 7.0)));
+            painter->drawEllipse(r.adjusted(-i, -i + 2, i, i + 2));
         }
+        QLinearGradient fill(r.topLeft(), r.bottomRight());
+        fill.setColorAt(0.0, hot ? mix(accentHi, Qt::white, 0.25) : accentHi);
+        fill.setColorAt(1.0, hot ? accent : accentLo);
+        painter->setBrush(fill);
+        painter->drawEllipse(r);
+        QLinearGradient rim(r.topLeft(), r.bottomLeft());
+        rim.setColorAt(0.0, withAlpha(Qt::white, 0.40));
+        rim.setColorAt(1.0, withAlpha(Qt::white, 0.08));
+        painter->setPen(QPen(QBrush(rim), 1.0));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawEllipse(r.adjusted(0.5, 0.5, -0.5, -0.5));
+        const QColor glyph = qGray(accent.rgb()) > 150 ? ink : QColor(Qt::white);
+        painter->setPen(QPen(glyph, 2.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter->setBrush(glyph);
+        const QPointF c = r.center();
+        painter->drawPolygon(QPolygonF({ QPointF(c.x() - 3.2, c.y() - 5.4), QPointF(c.x() + 5.8, c.y()), QPointF(c.x() - 3.2, c.y() + 5.4) }));
     }
 
     painter->restore();
 }
 
-QSize ListViewDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const
+QSize ListViewDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const
 {
-    QStyleOptionViewItem opt = option;
-    initStyleOption(&opt, index);
-    opt.text = index.data().toString();
-    const QSize text = viewItemTextSize(&opt);
-    return QSize(InstanceView::kCardWidth, kLift + kPadTop + kIconSize + kGap + text.height() + kMetaHeight + kPadBottom + 4);
+    const auto* view = qobject_cast<const InstanceView*>(option.widget);
+    return QSize(view ? view->cardWidth() : InstanceView::kCardWidth, kLift + kHeight + 4);
 }
 
 class NoReturnTextEdit : public QTextEdit {
@@ -298,7 +251,7 @@ void ListViewDelegate::updateEditorGeometry(QWidget* editor,
                                             [[maybe_unused]] const QModelIndex& index) const
 {
     QRect textRect = option.rect;
-    textRect.adjust(kTextInset / 2, kLift + kPadTop + kIconSize + kGap / 2, -kTextInset / 2, -2);
+    textRect.adjust(kTextLeft - 8, kLift + 14, -kPad, -18);
     editor->setGeometry(textRect);
 }
 
@@ -306,7 +259,7 @@ void ListViewDelegate::setEditorData(QWidget* editor, const QModelIndex& index) 
 {
     auto text = index.data(Qt::EditRole).toString();
     QTextEdit* realEditor = qobject_cast<NoReturnTextEdit*>(editor);
-    realEditor->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
+    realEditor->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     realEditor->append(text);
     realEditor->selectAll();
     realEditor->document()->clearUndoRedoStacks();

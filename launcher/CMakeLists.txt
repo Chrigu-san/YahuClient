@@ -275,6 +275,8 @@ set(MINECRAFT_SOURCES
     minecraft/GradleSpecifier.h
     minecraft/MinecraftInstance.cpp
     minecraft/MinecraftInstance.h
+    minecraft/InstanceUpgrade.cpp
+    minecraft/InstanceUpgrade.h
     minecraft/YahuMods.cpp
     minecraft/YahuMods.h
     minecraft/SettingsProfiles.cpp
@@ -878,8 +880,14 @@ SET(LAUNCHER_SOURCES
     ui/yahu/YahuBackdrop.h
     ui/yahu/YahuCreateDialog.cpp
     ui/yahu/YahuCreateDialog.h
+    ui/yahu/YahuInstanceInfo.cpp
+    ui/yahu/YahuInstanceInfo.h
+    ui/yahu/YahuLibraryBar.cpp
+    ui/yahu/YahuLibraryBar.h
     ui/yahu/YahuModPicker.cpp
     ui/yahu/YahuModPicker.h
+    ui/yahu/YahuUpgradeDialog.cpp
+    ui/yahu/YahuUpgradeDialog.h
     ui/yahu/YahuTitleBar.cpp
     ui/yahu/YahuTitleBar.h
     ui/yahu/YahuFxLayer.cpp

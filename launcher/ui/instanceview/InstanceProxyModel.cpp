@@ -19,6 +19,9 @@
 #include <icons/IconList.h>
 #include "Application.h"
 #include "InstanceView.h"
+#include "ui/yahu/YahuInstanceInfo.h"
+
+#include <algorithm>
 
 #include <QDebug>
 
@@ -37,6 +40,24 @@ QVariant InstanceProxyModel::data(const QModelIndex& index, int role) const
         return QVariant(APPLICATION->icons()->getIcon(data.toString()));
     }
     return data;
+}
+
+void InstanceProxyModel::setSearch(const QString& text)
+{
+    m_words = text.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    invalidateFilter();
+}
+
+bool InstanceProxyModel::filterAcceptsRow(int row, const QModelIndex& parent) const
+{
+    if (m_words.isEmpty()) {
+        return true;
+    }
+    const QModelIndex index = sourceModel()->index(row, 0, parent);
+    const auto* instance = static_cast<BaseInstance*>(index.internalPointer());
+    const QString text = index.data().toString() + QLatin1Char(' ') + index.data(InstanceViewRoles::GroupRole).toString() + QLatin1Char(' ') +
+                         YahuInstanceInfo::of(instance).line();
+    return std::all_of(m_words.begin(), m_words.end(), [&](const QString& word) { return text.contains(word, Qt::CaseInsensitive); });
 }
 
 bool InstanceProxyModel::lessThan(const QModelIndex& left, const QModelIndex& right) const

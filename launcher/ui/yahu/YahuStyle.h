@@ -19,8 +19,11 @@
 
 #include <QColor>
 #include <QFont>
+#include <QIcon>
 #include <QList>
 #include <QPainterPath>
+#include <QPixmap>
+#include <QPointF>
 #include <QRectF>
 #include <QString>
 
@@ -90,6 +93,15 @@ void paintAurora(QPainter& p, const QRectF& target, const class QWidget* w);
 void paintLiquidGlass(QPainter& p, const QRectF& r, qreal radius, const class QWidget* w, qreal tint = 0.22, const QColor& glow = {},
                       bool shadow = true);
 
+// A soft, frosted copy of a picture, for what lies behind a floating card.
+QPixmap frosted(const QPixmap& picture);
+// An instance icon that fills a square of this size (in device independent pixels): pictures that aren't square are cropped, never
+// squeezed. Kept, so it can be asked for on every frame.
+QPixmap squareIcon(const QIcon& icon, int size, qreal dpr);
+
+// "1 mod", "73 mods": the launcher ships without an English plural table.
+QString modCount(int n);
+
 // Every palette the player can pick, the default ("overworld") first.
 QList<Palette> palettes();
 // Switches the tokens to this palette; an unknown id falls back to the default. Returns the id actually used.
@@ -106,6 +118,10 @@ inline const QString uiFamily = QStringLiteral("Instrument Sans");
 
 // Registers the bundled fonts and makes the UI font the application default.
 void loadFonts();
+
+// Sets the application font. Has to run again when the system theme changed: Qt then gives menus, lists and headers the Windows
+// font, and setting ours again takes it away from them.
+void applyFont();
 
 QFont displayFont(qreal pointSize, QFont::Weight weight = QFont::Bold);
 // Tiny pixel-font label used for eyebrows, badges and metadata. Pixel sizes stay on the font's 8px grid.

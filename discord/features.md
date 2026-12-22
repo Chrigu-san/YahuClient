@@ -9,15 +9,15 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
 **Spielen**
 - Mehrere Instanzen, jede Version und jedes Modpack in einem eigenen Ordner
 - Fabric, Forge, NeoForge und Quilt
-- Mods direkt im Launcher suchen und installieren (Modrinth und CurseForge)
+- Mods direkt im Launcher suchen und installieren (Modrinth, CurseForge)
+- **Update Knopf:** Instanz samt Mods auf eine neue Minecraft Version bringen
 - Java wird bei Bedarf automatisch heruntergeladen
 - Anmeldung mit dem Microsoft Account
-- "Zuletzt gespielt" als "vor 2 Tagen 5 Stunden"
 
 **Server hosten**
 - Eigenen Server mit ein paar Klicks erstellen: Paper, Vanilla oder Fabric
-- Version, RAM, Spieleranzahl, Whitelist, PvP, Schwierigkeit und vieles mehr einstellbar
-- Konsole direkt im Launcher, man sieht wer online ist
+- Version, RAM, Spieleranzahl, Whitelist, PvP und vieles mehr einstellbar
+- Konsole im Launcher, man sieht wer online ist
 - **Kein Port Forwarding nötig:** Yahu Client öffnet den Port automatisch auf dem Router (UPnP)
 - **Eigene Adresse:** Dein Server bekommt eine Adresse wie `chris.yahuclient.net`, die immer gleich bleibt. Deine Freunde müssen keine IP und keinen Port eintippen
 - Mit der eigenen Adresse auch selbst auf den eigenen Server joinen
@@ -31,7 +31,7 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
 **Design**
 - Alles in einem Fenster, Dialoge öffnen sich als Overlay
 - Fluid Glass: schwebende Glas Flächen über einem dunklen Hintergrund mit violettem Schimmer, scharf auch auf 4K. Umschaltbar auf Black
-- Eigene Titelleiste, Neue Instanz ist eine Seite
+- Eigene Titelleiste, neue Instanz auf einer Seite
 
 ---- neue Nachricht ----
 
@@ -142,6 +142,11 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
   - Neue Instanz auf einer Seite: Name, Version, Mod Loader (Fabric, Quilt, Forge, NeoForge oder keiner), Yahu Mods an, jeden Mod suchen und mit einem Klick hinzufügen (passt immer zur Version, Abhängigkeiten kommen automatisch mit), Einstellungs Profil. Modpack Datei importieren geht auch
   - Keine Java Fragen mehr, Java wird automatisch geladen
 - Ebenfalls in 0.2.0: alles vom 08.12. (HUD Widgets, Freelook, Fullbright, Pause im Singleplayer)
+
+**22.12.2026** (kommt mit der nächsten Version)
+- Neuer Knopf **Update**: bringt eine Instanz auf eine neue Minecraft Version und updatet alle Mods. Man sieht vorher, was mit jedem Mod passiert. Die alte Instanz bleibt als Original stehen
+- Schöneres Design: mehr Glas, neuer Play Knopf, neue Icons, grössere Karten mit Play Knopf
+- Bibliothek mit Suche (Strg+F) und Sortierung
 
 ## 🔜 Bald
 - Mehr Lunar-Features (Minimap, Waypoints, Chat Mods und mehr)

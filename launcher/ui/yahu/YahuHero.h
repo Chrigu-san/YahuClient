@@ -21,6 +21,7 @@
 #include <QIcon>
 #include <QList>
 #include <QPointer>
+#include <QStringList>
 #include <QTimer>
 #include <QVariantAnimation>
 #include <QWidget>
@@ -40,6 +41,7 @@ class YahuHero : public QWidget {
              QAction* killAction,
              QAction* editAction,
              QAction* folderAction,
+             QAction* updateAction,
              const QList<QAction*>& moreActions,
              QWidget* parent = nullptr);
 
@@ -69,18 +71,22 @@ class YahuHero : public QWidget {
     QAction* m_killAction;
     QAction* m_editAction;
     QAction* m_folderAction;
+    QAction* m_updateAction;
     QAction* m_createAction = nullptr;
     QMenu* m_moreMenu = nullptr;
 
     YahuPlayButton* m_play = nullptr;
     QToolButton* m_launchMenuButton = nullptr;
     QToolButton* m_stopButton = nullptr;
+    QToolButton* m_updateButton = nullptr;
     QToolButton* m_editButton = nullptr;
     QToolButton* m_folderButton = nullptr;
     QToolButton* m_moreButton = nullptr;
 
     QString m_title;
     QString m_meta;
+    QStringList m_chips;  // version, mod loader, mods, playtime
+    QString m_eyebrow;
     QIcon m_icon;
     bool m_running = false;
     bool m_libraryEmpty = false;

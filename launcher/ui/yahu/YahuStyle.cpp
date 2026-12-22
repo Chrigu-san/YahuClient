@@ -23,6 +23,7 @@
 #include <QFontDatabase>
 #include <QDateTime>
 #include <QFileInfo>
+#include <QHash>
 #include <QImage>
 #include <QPainter>
 #include <QScreen>
@@ -43,12 +44,19 @@ void loadFonts()
     QFontDatabase::addApplicationFont(":/yahu/fonts/Silkscreen-Regular.ttf");
     QFontDatabase::addApplicationFont(":/yahu/fonts/InstrumentSans.ttf");
 
-    if (QFontDatabase::hasFamily(uiFamily)) {
-        QFont font(uiFamily);
-        font.setPointSizeF(QApplication::font().pointSizeF() + 0.5);
-        font.setHintingPreference(QFont::PreferNoHinting);
-        QApplication::setFont(font);
+    applyFont();
+}
+
+void applyFont()
+{
+    if (!QFontDatabase::hasFamily(uiFamily)) {
+        return;
     }
+    static const qreal size = QApplication::font().pointSizeF() + 0.5;
+    QFont font(uiFamily);
+    font.setPointSizeF(size);
+    font.setHintingPreference(QFont::PreferNoHinting);
+    QApplication::setFont(font);
 }
 
 QFont displayFont(qreal pointSize, QFont::Weight weight)
@@ -468,6 +476,51 @@ void paintLiquidGlass(QPainter& p, const QRectF& r, qreal radius, const QWidget*
     p.setPen(QPen(QBrush(rim), 1.0));
     p.drawPath(rounded(r.adjusted(0.6, 0.6, -0.6, -0.6), radius));
     p.restore();
+}
+
+QPixmap frosted(const QPixmap& picture)
+{
+    if (picture.isNull()) {
+        return picture;
+    }
+    // blurring a small copy is cheap, and scaling it back up smooths it further
+    const QSize tiny = (picture.size() / 6).expandedTo(QSize(8, 8));
+    QImage img = picture.toImage().scaled(tiny, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    for (int i = 0; i < 3; ++i) {
+        boxBlur(img, 3);
+    }
+    QPixmap out = QPixmap::fromImage(img.scaled(picture.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+    out.setDevicePixelRatio(picture.devicePixelRatio());
+    return out;
+}
+
+QPixmap squareIcon(const QIcon& icon, int size, qreal dpr)
+{
+    static QHash<QString, QPixmap> cache;
+    const QString key = QStringLiteral("%1/%2/%3").arg(icon.cacheKey()).arg(size).arg(dpr);
+    if (const auto it = cache.constFind(key); it != cache.constEnd()) {
+        return *it;
+    }
+    if (cache.size() > 400) {
+        cache.clear();
+    }
+    QPixmap pm = icon.pixmap(QSize(size, size) * 2, dpr);
+    if (pm.width() != pm.height() && !pm.isNull()) {
+        const int side = qMin(pm.width(), pm.height());
+        // a portrait keeps its upper part, that is where the face is
+        pm = pm.copy((pm.width() - side) / 2, (pm.height() - side) / 4, side, side);
+    }
+    if (pm.width() > size * dpr) {
+        pm = pm.scaled(QSize(size, size) * dpr, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    }
+    pm.setDevicePixelRatio(dpr);
+    cache.insert(key, pm);
+    return pm;
+}
+
+QString modCount(int n)
+{
+    return n == 1 ? QObject::tr("1 mod") : QObject::tr("%1 mods").arg(n);
 }
 
 QColor mix(const QColor& a, const QColor& b, qreal t)

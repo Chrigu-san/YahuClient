@@ -17,18 +17,21 @@
 
 #include "YahuFxLayer.h"
 
+#include <QAbstractItemView>
 #include <QApplication>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPointer>
+#include <QStyleHints>
 #include <QtMath>
-
-#include <cmath>
 
 #include "YahuStyle.h"
 
 #ifdef Q_OS_WIN
 #include <windows.h>
+
+#include <dwmapi.h>
+#pragma comment(lib, "dwmapi.lib")
 #endif
 
 using namespace YahuStyle;
@@ -49,6 +52,9 @@ YahuFxLayer::YahuFxLayer(QWidget* window) : QWidget(window)
     m_timer.setTimerType(Qt::PreciseTimer);
     connect(&m_timer, &QTimer::timeout, this, &YahuFxLayer::tick);
     s_layer = this;
+
+    YahuStyle::applyFont();
+    connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, [] { YahuStyle::applyFont(); }, Qt::QueuedConnection);
 }
 
 void YahuFxLayer::burst(const QPoint& globalPos)
@@ -75,6 +81,19 @@ bool YahuFxLayer::eventFilter(QObject* watched, QEvent* event)
         return false;
     }
     auto* w = qobject_cast<QWidget*>(watched);
+    if (event->type() == QEvent::Polish) {
+        if (auto* view = qobject_cast<QAbstractItemView*>(watched)) {
+            // a list asked for its size before the style sheet reached it keeps rows that are too low, so it measures them again
+            QMetaObject::invokeMethod(view, &QAbstractItemView::doItemsLayout, Qt::QueuedConnection);
+        }
+    }
+#ifdef Q_OS_WIN
+    if (w && event->type() == QEvent::Show && w->isWindow() && w->windowType() == Qt::Popup) {
+        // menus and drop-down lists: Windows 11 cuts the window itself round (8 px, as in the style sheet); older ones ignore it
+        const DWORD round = 2;  // DWMWCP_ROUND
+        DwmSetWindowAttribute(reinterpret_cast<HWND>(w->winId()), 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &round, sizeof(round));
+    }
+#endif
     if (!w || w->window() != window()) {
         return false;
     }
@@ -130,16 +149,13 @@ QRect YahuFxLayer::dirtyRect() const
 void YahuFxLayer::paintEvent(QPaintEvent*)
 {
     QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing, false);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setBrush(Qt::NoBrush);
     for (const auto& r : m_rings) {
-        // a square outline that opens up and fades; its size snaps to 2px so it steps like pixels
+        // a ripple in glass: a thin ring that opens up and fades
         const qreal ease = 1.0 - qPow(1.0 - r.t, 3);
-        const qreal radius = std::round((4 + (r.maxRadius - 4) * ease) / 2) * 2;
-        const QColor c = withAlpha(Qt::white, (1.0 - r.t) * 0.7);
-        const QRectF box(std::round(r.center.x()) - radius, std::round(r.center.y()) - radius, radius * 2, radius * 2);
-        p.fillRect(QRectF(box.left(), box.top(), box.width(), 2), c);
-        p.fillRect(QRectF(box.left(), box.bottom() - 2, box.width(), 2), c);
-        p.fillRect(QRectF(box.left(), box.top() + 2, 2, box.height() - 4), c);
-        p.fillRect(QRectF(box.right() - 2, box.top() + 2, 2, box.height() - 4), c);
+        const qreal radius = 3 + (r.maxRadius - 3) * ease;
+        p.setPen(QPen(withAlpha(mix(accentHi, Qt::white, 0.5), (1.0 - r.t) * 0.6), 1.0 + 1.2 * (1.0 - r.t)));
+        p.drawEllipse(r.center, radius, radius);
     }
 }

@@ -370,14 +370,15 @@ QHeaderView::section {
 }
 QTabWidget::pane { border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; background: rgba(255,255,255,0.03); }
 QGroupBox { border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; background: rgba(255,255,255,0.03); }
-QCheckBox::indicator, QRadioButton::indicator, QListView::indicator, QTreeView::indicator {
+QCheckBox::indicator, QGroupBox::indicator, QRadioButton::indicator, QListView::indicator, QTreeView::indicator {
     width: 16px; height: 16px; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.25); border-radius: 5px;
 }
 QRadioButton::indicator { border-radius: 8px; }
-QCheckBox::indicator:checked, QRadioButton::indicator:checked, QListView::indicator:checked, QTreeView::indicator:checked {
+QCheckBox::indicator:checked, QGroupBox::indicator:checked, QRadioButton::indicator:checked, QListView::indicator:checked, QTreeView::indicator:checked {
     background: @accent; border-color: @accentHi; image: url(:/yahu/check.svg);
 }
-QRadioButton::indicator:checked { image: none; border: 4px solid @accent; background: #ffffff; }
+QRadioButton::indicator { border-radius: 9px; }
+QRadioButton::indicator:checked { image: none; width: 8px; height: 8px; border: 5px solid @accent; border-radius: 9px; background: #ffffff; }
 QScrollBar:vertical { background: transparent; width: 10px; margin: 3px 2px; border: none; }
 QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px 3px; border: none; }
 QScrollBar::handle:vertical { background: rgba(255,255,255,0.16); border: none; border-radius: 3px; min-height: 32px; }
@@ -385,14 +386,45 @@ QScrollBar::handle:horizontal { background: rgba(255,255,255,0.16); border: none
 QScrollBar::handle:hover { background: rgba(255,255,255,0.30); }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0px; height: 0px; border: none; background: transparent; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
-QMenu { background: @surface; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 6px; }
-QMenu::item { padding: 7px 26px 7px 12px; border-radius: 7px; border-left: none; }
+QMenu { background: @surface; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 6px; }
+QMenu::item { padding: 7px 26px 7px 12px; border-radius: 6px; border-left: none; }
 QMenu::item:selected { background: rgba(255,255,255,0.10); border-left: none; }
 QToolTip { background: @surface; color: @text; border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 6px 9px; }
 QProgressBar {
     background: rgba(255,255,255,0.08); border: none; border-radius: 5px; color: @text; text-align: center; min-height: 10px;
 }
-QProgressBar::chunk { background: @accent; border-radius: 5px; }
+QProgressBar::chunk { background: @accent; border-radius: 5px; width: 1px; margin: 0px; }
+QGroupBox { margin-top: 26px; padding: 14px 14px 14px 14px; }
+QGroupBox::title { color: @text; left: 6px; padding: 0 4px 6px 4px; font-weight: 700; }
+QTabBar::tab {
+    background: transparent; color: @muted; border: 1px solid transparent; border-radius: 10px; padding: 7px 15px; margin: 0px 4px 6px 0px;
+    font-weight: 600;
+}
+QTabBar::tab:hover { background: rgba(255,255,255,0.06); color: @text; }
+QTabBar::tab:selected { background: rgba(255,255,255,0.12); color: @text; border: 1px solid rgba(255,255,255,0.10); }
+QTabWidget::pane { top: 0px; }
+QSlider::groove:horizontal { height: 4px; background: rgba(255,255,255,0.12); border: none; border-radius: 2px; }
+QSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }
+QSlider::handle:horizontal { background: #ffffff; width: 16px; height: 16px; margin: -6px 0; border: none; border-radius: 8px; }
+QSlider::handle:horizontal:hover { background: @accentHi; }
+QAbstractItemView::item { border-radius: 8px; }
+QAbstractItemView::item:hover { background: rgba(255,255,255,0.05); }
+QAbstractItemView::item:selected { background: rgba(255,255,255,0.11); border-left: none; }
+QToolButton { border-radius: 9px; }
+QToolButton:hover { background: rgba(255,255,255,0.08); }
+PageContainer QListView, PageDialog QListView { background: transparent; border: none; padding: 4px 8px 4px 0px; }
+PageContainer QListView::item, PageDialog QListView::item {
+    border: 1px solid transparent; border-radius: 12px; padding: 9px 12px; margin: 1px 0px; color: @muted;
+}
+PageContainer QListView::item:hover, PageDialog QListView::item:hover { background: rgba(255,255,255,0.06); color: @text; border: 1px solid transparent; }
+PageContainer QListView::item:selected, PageDialog QListView::item:selected {
+    background: rgba(139,108,255,0.30); color: #ffffff; border: 1px solid rgba(196,181,253,0.28);
+}
+QFrame#yahuPanel, QFrame#yahuPanel[yahuTone="grass"], QFrame#yahuPanel[yahuTone="amethyst"], QFrame#yahuPanel[yahuTone="gold"] {
+    background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.07); border-top: 1px solid rgba(255,255,255,0.13); border-radius: 20px;
+}
+QLineEdit#yahuSearch { border-radius: 15px; padding: 7px 8px; }
+QPushButton#yahuPill { border-radius: 15px; padding: 7px 14px; }
 )QSS");
 
     if (fluid) {
@@ -425,7 +457,7 @@ QListView, QTreeView, QTableView, QListWidget, QTreeWidget, QTableWidget, QTabWi
     background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); border-top-color: rgba(255,255,255,0.12);
     border-radius: 16px;
 }
-QCheckBox::indicator:checked, QListView::indicator:checked, QTreeView::indicator:checked {
+QCheckBox::indicator:checked, QGroupBox::indicator:checked, QListView::indicator:checked, QTreeView::indicator:checked {
     background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #B794FF, stop:1 #7C3AED); border-color: rgba(255,255,255,0.25);
 }
 QMenu, QComboBox QAbstractItemView, QToolTip { background: #14111F; border: 1px solid rgba(255,255,255,0.10); }
@@ -440,6 +472,19 @@ QPushButton#yahuChoice:checked {
     border: 1px solid rgba(183,148,255,0.45); border-top-color: rgba(255,255,255,0.30);
 }
 QPushButton#yahuMore { background: transparent; border: none; }
+PageContainer QListView, PageDialog QListView, QListWidget#yahuServerList { background: transparent; border: none; }
+PageContainer QMainWindow, PageDialog QMainWindow { background: transparent; }
+QToolButton[popupMode="1"] {
+    background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.10); border-radius: 14px; padding: 8px 28px 8px 16px; font-weight: 600;
+}
+QToolButton[popupMode="1"]:hover { background: rgba(255,255,255,0.17); }
+QToolButton[popupMode="1"]:disabled { color: rgba(255,255,255,0.35); background: rgba(255,255,255,0.05); }
+QToolButton::menu-button { border: none; width: 22px; background: transparent; }
+QPushButton[yahuDanger="true"] {
+    background: rgba(255,90,95,0.16); color: #FF9A9E; border: 1px solid rgba(255,90,95,0.30);
+}
+QPushButton[yahuDanger="true"]:hover { background: rgba(255,90,95,0.28); color: #ffffff; }
+QPushButton[yahuDanger="true"]:pressed { background: rgba(255,90,95,0.12); }
 )QSS");
     }
     // longer names first, so "@accentHi" isn't read as "@accent" + "Hi"

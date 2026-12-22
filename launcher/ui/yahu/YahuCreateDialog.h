@@ -57,6 +57,10 @@ class YahuCreateDialog : public QDialog {
     // string on success. Blocks (with a wait cursor) for the few seconds it takes.
     static QString installFabricApi(const QString& modsDir, const QString& minecraftVersion);
 
+    // The newest build of a mod loader (by its metadata uid) that fits this Minecraft version, the recommended one first; null
+    // if there is none. The loader's version list must be loaded.
+    static BaseVersion::Ptr newestLoader(const QString& uid, const QString& minecraft);
+
    private:
     void loadVersions();
     void fillVersions();
