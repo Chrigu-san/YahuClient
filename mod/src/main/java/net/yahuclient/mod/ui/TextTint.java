@@ -13,6 +13,9 @@ public final class TextTint {
 	}
 
 	public static int fix(int color) {
+		if (!onDark && !nextTitle && !InventoryLook.darkPanel()) {
+			return color;
+		}
 		int rgb = color & 0xFFFFFF;
 		if (onDark) {
 			if (rgb == 0x500050) {

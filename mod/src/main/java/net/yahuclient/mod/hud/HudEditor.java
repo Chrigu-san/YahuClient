@@ -18,6 +18,9 @@ public final class HudEditor extends Screen {
 	private final Runnable save;
 	private HudRenderer.Box held;
 	private float grabX, grabY;
+	private Component help, empty, title;
+	private int helpWidth, emptyWidth, titleWidth;
+	private HudRenderer.Def named;
 
 	public HudEditor(Screen parent, Runnable save) {
 		super(Component.literal("HUD layout"));
@@ -26,19 +29,51 @@ public final class HudEditor extends Screen {
 	}
 
 	@Override
+	protected void init() {
+		help = Theme.bold("DRAG  Move     RMB  Hide     ESC  Save");
+		empty = Theme.bold("Enable HUD widgets to edit their layout");
+		helpWidth = font.width(help);
+		emptyWidth = font.width(empty);
+		named = null;
+	}
+
+	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-		g.fill(0, 0, width, height, 0x55000000);
+		g.fill(0, 0, width, height, 0x67060410);
 		HudRenderer.draw(g, true);
 		List<HudRenderer.Box> boxes = HudRenderer.boxes();
-		for (HudRenderer.Box b : boxes) {
-			boolean hot = held != null ? held.def() == b.def() : mouseX >= b.x() && mouseX < b.x() + b.w() && mouseY >= b.y() && mouseY < b.y() + b.h();
-			Draw.outline(g, b.x() - 1, b.y() - 1, b.w() + 2, b.h() + 2, 3, hot ? Theme.ACCENT_HI : Theme.alpha(Theme.ACCENT, 0.55f));
+		HudRenderer.Box focus = held != null ? held : at(mouseX, mouseY);
+		for (int i = 0; i < boxes.size(); i++) {
+			HudRenderer.Box b = boxes.get(i);
+			boolean hot = focus != null && focus.def() == b.def();
+			Draw.outline(g, b.x() - 1, b.y() - 1, b.w() + 2, b.h() + 2, 3, hot ? Theme.ACCENT_HI : 0x748B6CFF);
 			if (hot) {
-				g.text(font, Theme.ui(b.def().label()), Math.round(b.x()), Math.round(b.y() - 11), Theme.TEXT, true);
+				focus = b;
 			}
 		}
-		var help = Theme.ui(boxes.isEmpty() ? "Turn on some HUD widgets first, then come back" : "Drag a widget to move it  -  right click turns it off  -  Esc to finish");
-		g.text(font, help, (width - font.width(help)) / 2, height / 2 - 4, Theme.MUTED, true);
+		if (focus != null) {
+			if (focus.def() != named) {
+				named = focus.def();
+				title = Theme.bold(named.label().toUpperCase(java.util.Locale.ROOT));
+				titleWidth = font.width(title);
+			}
+			int x = Math.clamp(Math.round(focus.x()), 0, Math.max(0, width - titleWidth - 12));
+			int y = focus.y() >= 19 ? Math.round(focus.y()) - 18 : Math.round(focus.y() + focus.h()) + 3;
+			banner(g, title, titleWidth, x, Math.min(y, height - 15));
+		}
+		if (held == null) {
+			int w = boxes.isEmpty() ? emptyWidth : helpWidth;
+			int y = mouseY < 34 ? height - 24 : 9;
+			banner(g, boxes.isEmpty() ? empty : help, w, (width - w - 12) / 2, y);
+		}
+	}
+
+	private void banner(GuiGraphicsExtractor g, Component text, int w, int x, int y) {
+		g.pose().pushMatrix();
+		g.pose().translate(x, y);
+		HudPlate.draw(g, w + 12, 15, Draw.scale(), 1);
+		g.text(font, text, 6, 3, Theme.TEXT, false);
+		g.pose().popMatrix();
 	}
 
 	private HudRenderer.Box at(double mx, double my) {

@@ -1,5 +1,8 @@
 package net.yahuclient.mod.skybox;
 
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
+
 import net.yahuclient.mod.config.SkyPreset;
 
 /**
@@ -35,15 +38,24 @@ public final class SkyboxGenerator {
 	public record Atlas(int[] pixels, int width, int height, int face) {
 	}
 
+	private static final double[] BLACK = {0, 0, 0};
+
 	private SkyboxGenerator() {
 	}
 
 	public static Atlas generate(Sky sky, int face) {
+		return generate(sky, face, () -> false);
+	}
+
+	static Atlas generate(Sky sky, int face, BooleanSupplier cancelled) {
 		int cell = face + 2 * PAD;
 		int width = cell * 3, height = cell * 2;
 		int[] pixels = new int[width * height];
-		// rows in parallel: a 1024 face sky is six million pixels
-		java.util.stream.IntStream.range(0, 6 * cell).parallel().forEach(row -> {
+		// A single low-priority worker leaves cores free for the game.
+		for (int row = 0; row < 6 * cell; row++) {
+			if (cancelled.getAsBoolean()) {
+				throw new CancellationException();
+			}
 			int f = row / cell, j = row % cell;
 			double[] n = FACES[f][0], r = FACES[f][1], u = FACES[f][2];
 			int ox = (f % 3) * cell, oy = (f / 3) * cell;
@@ -51,7 +63,7 @@ public final class SkyboxGenerator {
 				// the border pixels look a little beyond the face's edge, which is the neighbouring face's sky
 				pixels[(oy + j) * width + ox + i] = 0xFF000000 | sample(sky, n, r, u, i, j, face);
 			}
-		});
+		}
 		return new Atlas(pixels, width, height, face);
 	}
 
@@ -133,12 +145,15 @@ public final class SkyboxGenerator {
 		int cx = (int) Math.floor(sx), cy = (int) Math.floor(sy), cz = (int) Math.floor(sz);
 		double h = hash(cx, cy, cz);
 		if (h > density) {
-			return new double[] { 0, 0, 0 };
+			return BLACK;
 		}
 		double px = cx + hash(cx + 11, cy, cz), py = cy + hash(cx, cy + 7, cz), pz = cz + hash(cx, cy, cz + 3);
 		double d = Math.sqrt((sx - px) * (sx - px) + (sy - py) * (sy - py) + (sz - pz) * (sz - pz));
 		double size = 0.08 + 0.13 * hash(cx + 5, cy + 5, cz);
-		double b = Math.max(0, 1 - d / size);
+		if (d >= size) {
+			return BLACK;
+		}
+		double b = 1 - d / size;
 		b = b * b * (0.4 + 0.6 * hash(cx + 2, cy + 9, cz + 4));
 		double tint = hash(cx + 13, cy + 1, cz + 7);
 		// some stars warm, some cool
@@ -281,7 +296,7 @@ public final class SkyboxGenerator {
 		/** A point of the disk at radius rd: brighter inside, streaky, the side coming towards us brighter and whiter. */
 		private static double[] disk(double rd, double px, double phi) {
 			if (rd < INNER * 0.9 || rd > OUTER) {
-				return new double[] {0, 0, 0};
+				return BLACK;
 			}
 			double edge = smooth(INNER * 0.9, INNER * 1.08, rd) * (1 - smooth(OUTER * 0.55, OUTER, rd));
 			double falloff = Math.pow(INNER / rd, 1.9);
@@ -485,16 +500,14 @@ public final class SkyboxGenerator {
 		v -= 0.5;
 		int x0 = (int) Math.floor(u), y0 = (int) Math.floor(v);
 		double fx = u - x0, fy = v - y0;
-		int[] c = new int[4];
-		int[][] at = { { x0, y0 }, { x0 + 1, y0 }, { x0, y0 + 1 }, { x0 + 1, y0 + 1 } };
-		for (int i = 0; i < 4; i++) {
-			int px = at[i][0], py = Math.max(0, Math.min(height - 1, at[i][1]));
-			px = wrapX ? Math.floorMod(px, width) : Math.max(0, Math.min(width - 1, px));
-			c[i] = argb[py * width + px];
-		}
+		int left = wrapX ? Math.floorMod(x0, width) : Math.clamp(x0, 0, width - 1);
+		int right = wrapX ? Math.floorMod(x0 + 1, width) : Math.clamp(x0 + 1, 0, width - 1);
+		int top = Math.clamp(y0, 0, height - 1) * width;
+		int bottom = Math.clamp(y0 + 1, 0, height - 1) * width;
+		int tl = argb[top + left], tr = argb[top + right], bl = argb[bottom + left], br = argb[bottom + right];
 		int out = 0;
 		for (int shift = 0; shift <= 16; shift += 8) {
-			double a = (c[0] >> shift) & 0xFF, b = (c[1] >> shift) & 0xFF, d = (c[2] >> shift) & 0xFF, e = (c[3] >> shift) & 0xFF;
+			double a = (tl >> shift) & 0xFF, b = (tr >> shift) & 0xFF, d = (bl >> shift) & 0xFF, e = (br >> shift) & 0xFF;
 			double val = lerp(lerp(a, b, fx), lerp(d, e, fx), fy);
 			out |= ((int) Math.round(val) & 0xFF) << shift;
 		}
