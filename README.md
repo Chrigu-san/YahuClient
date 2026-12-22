@@ -26,6 +26,12 @@ own account.
   makes a profile from any instance, exports it to a `.yahuprofile` file and imports one from a friend.
 - **HUD in the game:** The **HUD** page of the Yahu menu has FPS, CPS, ping, coordinates, direction, speed, clock, memory, server, keystrokes, armor status and potion effects as widgets. Move them with **Move widgets...** (drag; right click removes), set size, color, background and shadow for each. Also auto sprint, toggle sneak, zoom (hold **C**), freelook (hold **V**, look around without turning) and fullbright (key **B**). More widgets: combo, item counter, day counter, biome. In singleplayer the game pauses while the Yahu menu is open.
 - **Packs in the game:** The **Packs** page of the Yahu menu (Right Shift) finds resource packs and shaders on Modrinth and installs them with one click into the instance you are playing.
+- **Update button:** Moves an instance to a new Minecraft version, or just brings its mods to their newest builds, on one
+  page. It shows what happens to every mod (Modrinth and CurseForge), adds newly needed ones and turns off those without a
+  fitting build. A new version goes into a copy by default, so the old instance and its worlds stay as they are, and
+  nothing is changed before every file is downloaded.
+- **Library:** Search by name, group, version or mod loader (**Ctrl+F**), sort by last played, playtime or name, and start any
+  instance with the Play button right on its card.
 - **Fluid Glass look:** A dark, Lunar-like window with floating glass panes and violet highlights, sharp on 4K, with its
   own title bar (just minimize and close). *Black* is the other choice under *Settings > General > Theme*.
 - **New instance on one page:** Name, version, mod loader (Fabric, Quilt, Forge, NeoForge or none), Yahu mods and the

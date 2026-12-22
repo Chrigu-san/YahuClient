@@ -22,7 +22,7 @@
 #include <QTimer>
 #include <QVariantAnimation>
 
-// The big launch key: breathes while idle, sweeps a pixel shine across on hover and sinks in when pressed.
+// The big launch button, a drop of colored glass: breathes while idle, catches the light on hover and gives way when pressed.
 class YahuPlayButton : public QAbstractButton {
     Q_OBJECT
    public:

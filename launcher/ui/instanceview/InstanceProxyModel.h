@@ -24,11 +24,17 @@ class InstanceProxyModel : public QSortFilterProxyModel {
    public:
     InstanceProxyModel(QObject* parent = 0);
 
+    // Show only instances whose name, group, version or mod loader contains every word of this text; empty shows all.
+    void setSearch(const QString& text);
+    bool searching() const { return !m_words.isEmpty(); }
+
    protected:
+    bool filterAcceptsRow(int row, const QModelIndex& parent) const override;
     QVariant data(const QModelIndex& index, int role) const override;
     bool lessThan(const QModelIndex& left, const QModelIndex& right) const override;
     bool subSortLessThan(const QModelIndex& left, const QModelIndex& right) const;
 
    private:
     QCollator m_naturalSort;
+    QStringList m_words;
 };

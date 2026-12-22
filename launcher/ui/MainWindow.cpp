@@ -123,6 +123,8 @@
 #include "servers/ServerManager.h"
 #include "ui/yahu/YahuFxLayer.h"
 #include "ui/yahu/YahuHero.h"
+#include "ui/yahu/YahuLibraryBar.h"
+#include "ui/yahu/YahuUpgradeDialog.h"
 #include "ui/yahu/YahuSheetHost.h"
 #include "ui/yahu/YahuSidebar.h"
 #include "ui/yahu/YahuStyle.h"
@@ -409,7 +411,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         // creating an instance always happens from the library, so bring it back into view
         connect(ui->actionAddInstance, &QAction::triggered, this, [showPage] { showPage(0); });
 
+        m_updateInstanceAction = new QAction(QIcon::fromTheme(QStringLiteral("checkupdate")), tr("Update mods or version"), this);
+        m_updateInstanceAction->setToolTip(tr("Bring all mods, or the whole instance, to a newer version"));
+        m_updateInstanceAction->setEnabled(false);
+        connect(m_updateInstanceAction, &QAction::triggered, this, &MainWindow::updateSelectedInstance);
         m_hero = new YahuHero(ui->actionLaunchInstance, ui->actionKillInstance, ui->actionEditInstance, ui->actionViewSelectedInstFolder,
+                              m_updateInstanceAction,
                               { ui->actionRenameInstance, ui->actionChangeInstIcon, ui->actionChangeInstGroup, ui->actionExportInstance,
                                 ui->actionCopyInstance, ui->actionCreateInstanceShortcut, ui->actionDeleteInstance },
                               library);
@@ -421,6 +428,38 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         column->setContentsMargins(0, 0, 0, 0);
         column->setSpacing(0);
         column->addWidget(m_hero);
+        m_libraryBar = new YahuLibraryBar(ui->actionAddInstance, library);
+        const auto recount = [this] { m_libraryBar->setCount(proxymodel->rowCount(), APPLICATION->instances()->count()); };
+        connect(proxymodel, &QAbstractItemModel::rowsInserted, m_libraryBar, recount);
+        connect(proxymodel, &QAbstractItemModel::rowsRemoved, m_libraryBar, recount);
+        connect(proxymodel, &QAbstractItemModel::modelReset, m_libraryBar, recount);
+        connect(m_libraryBar, &YahuLibraryBar::searchChanged, this, &MainWindow::searchInstances);
+        connect(m_libraryBar, &YahuLibraryBar::sortChanged, this, [this] {
+            proxymodel->invalidate();
+            proxymodel->sort(0);
+            view->updateGeometries();
+        });
+        connect(m_libraryBar, &YahuLibraryBar::searchDone, this, [this] {
+            if (proxymodel->rowCount() > 0 && !view->currentIndex().isValid()) {
+                view->selectionModel()->setCurrentIndex(proxymodel->index(0, 0), QItemSelectionModel::ClearAndSelect);
+            }
+            view->setFocus();
+        });
+        // an instance that the search has hidden can still be the selected one; let go of it before it is deleted
+        connect(APPLICATION->instances(), &QAbstractItemModel::rowsAboutToBeRemoved, this, [this](const QModelIndex&, int first, int last) {
+            for (int i = first; i <= last && m_selectedInstance; ++i) {
+                if (APPLICATION->instances()->at(i) == m_selectedInstance && !view->currentIndex().isValid()) {
+                    selectionBad();
+                }
+            }
+        });
+        connect(view, &InstanceView::playRequested, this, [this](const QModelIndex& index) {
+            if (auto* inst = APPLICATION->instances()->getInstanceById(index.data(InstanceList::InstanceIDRole).toString())) {
+                APPLICATION->launch(inst);
+            }
+        });
+        recount();
+        column->addWidget(m_libraryBar);
         column->addWidget(view, 1);
         shell->addWidget(m_pages, 1);
 
@@ -661,6 +700,7 @@ void MainWindow::showInstanceContextMenu(const QPoint& pos)
         actions.removeLast();
         actions.removeLast();
 
+        actions.prepend(m_updateInstanceAction);
         actions.prepend(ui->actionChangeInstIcon);
         actions.prepend(ui->actionRenameInstance);
 
@@ -1875,6 +1915,9 @@ void MainWindow::startTask(Task* task)
 
 void MainWindow::instanceChanged(const QModelIndex& current, [[maybe_unused]] const QModelIndex& previous)
 {
+    if (m_changingSearch) {
+        return;
+    }
     if (!current.isValid()) {
         APPLICATION->settings()->set("SelectedInstance", QString());
         selectionBad();
@@ -1997,12 +2040,58 @@ void MainWindow::setInstanceActionsEnabled(bool enabled)
     ui->actionExportInstance->setEnabled(enabled);
     ui->actionDeleteInstance->setEnabled(enabled);
     ui->actionCopyInstance->setEnabled(enabled);
+    if (m_updateInstanceAction) {
+        m_updateInstanceAction->setEnabled(enabled);
+    }
     ui->actionCreateInstanceShortcut->setEnabled(enabled);
+}
+
+void MainWindow::searchInstances(const QString& text)
+{
+    // the selected instance stays selected (and in the banner) even while the search hides it
+    m_changingSearch = true;
+    proxymodel->setSearch(text);
+    QModelIndex index;
+    if (m_selectedInstance) {
+        index = proxymodel->mapFromSource(APPLICATION->instances()->getInstanceIndexById(m_selectedInstance->id()));
+    }
+    if (index.isValid()) {
+        view->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect);
+    } else {
+        view->selectionModel()->clear();
+    }
+    view->setExpandAll(proxymodel->searching());
+    view->setEmptyText(proxymodel->searching() ? tr("Nothing found") : QString(), tr("No instance matches \"%1\".").arg(text.trimmed()));
+    m_libraryBar->setCount(proxymodel->rowCount(), APPLICATION->instances()->count());
+    m_changingSearch = false;
+}
+
+void MainWindow::updateSelectedInstance()
+{
+    if (!m_selectedInstance) {
+        return;
+    }
+    YahuUpgradeDialog page(m_selectedInstance, this);
+    page.exec();
+    auto* result = page.resultId().isEmpty() ? nullptr : APPLICATION->instances()->getInstanceById(page.resultId());
+    if (!result) {
+        return;
+    }
+    m_libraryBar->clearSearch();
+    setSelectedInstanceById(result->id());
+    m_hero->refresh();
+    view->viewport()->update();
+    if (page.wantsPlay()) {
+        APPLICATION->launch(result);
+    }
 }
 
 void MainWindow::refreshCurrentInstance()
 {
     auto current = view->selectionModel()->currentIndex();
+    if (!current.isValid() && m_selectedInstance && proxymodel->searching()) {
+        current = APPLICATION->instances()->getInstanceIndexById(m_selectedInstance->id());
+    }
     instanceChanged(current, current);
 }
 

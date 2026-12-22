@@ -55,6 +55,8 @@
         <file>scalable/worlds.svg</file>
         <file>scalable/yahu-home.svg</file>
         <file>scalable/yahu-host.svg</file>
+        <file>scalable/yahu-search.svg</file>
         <file>scalable/yahu-shop.svg</file>
+        <file>scalable/yahu-sort.svg</file>
     </qresource>
 </RCC>

@@ -369,6 +369,11 @@ BaseVersion::Ptr YahuCreateDialog::loaderVersion() const
     if (uid.isEmpty() || !m_version || !m_loadedLoaders.contains(uid)) {
         return {};
     }
+    return newestLoader(uid, m_version->descriptor());
+}
+
+BaseVersion::Ptr YahuCreateDialog::newestLoader(const QString& uid, const QString& minecraft)
+{
     // a loader build fits when it does not pin Minecraft (Fabric, Quilt) or pins exactly this version (Forge, NeoForge);
     // the recommended one wins, otherwise the newest
     auto list = APPLICATION->metadataIndex()->get(uid);
@@ -381,7 +386,7 @@ BaseVersion::Ptr YahuCreateDialog::loaderVersion() const
         bool fits = true;
         for (const auto& req : v->requiredSet()) {
             if (req.uid == kMinecraft && !req.equalsVersion.isEmpty()) {
-                fits = req.equalsVersion == m_version->descriptor();
+                fits = req.equalsVersion == minecraft;
             }
         }
         if (!fits) {

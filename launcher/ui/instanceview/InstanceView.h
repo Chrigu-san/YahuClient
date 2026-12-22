@@ -85,7 +85,15 @@ class InstanceView : public QAbstractItemView {
     void setPaintCat(bool visible);
 
     // Yahu card animation state, read by ListViewDelegate while painting.
-    static constexpr int kCardWidth = 156;
+    static constexpr int kCardWidth = 280;  // at least; the cards of a row grow until it is full
+    int cardWidth() const { return itemWidth(); }
+    // The round Play button that shows on a card under the mouse.
+    static QRectF playButtonRect(const QRectF& card);
+    QModelIndex playButtonAt(const QPoint& pos) const;
+    // While searching, collapsed groups open up.
+    void setExpandAll(bool expand);
+    // What to say when there is nothing to show; empty text for the usual "library is empty".
+    void setEmptyText(const QString& title, const QString& hint);
     qreal hoverProgress(const QModelIndex& index) const;
     qreal introProgress(const QModelIndex& index) const;
     qreal pulsePhase() const;
@@ -105,6 +113,7 @@ class InstanceView : public QAbstractItemView {
    signals:
     void droppedURLs(QList<QUrl> urls);
     void groupStateChanged(QString group, bool collapsed);
+    void playRequested(const QModelIndex& index);
 
    protected:
     bool isIndexHidden(const QModelIndex& index) const override;
@@ -133,12 +142,14 @@ class InstanceView : public QAbstractItemView {
     visibilityFunction m_fVisibility;
 
     // geometry
-    int m_leftMargin = 26;  // lines up with the banner above
+    int m_leftMargin = 26;  // the card is inset by 2, so it lines up with the banner above
     int m_rightMargin = 26;
     int m_bottomMargin = 22;
-    int m_categoryMargin = 10;
+    int m_categoryMargin = 4;
     int m_spacing = 12;
-    int m_itemWidth = kCardWidth;
+    bool m_expandAll = false;
+    QString m_emptyTitle, m_emptyHint;
+    QPersistentModelIndex m_pressedPlay;
 
     // animation
     void setHoveredIndex(const QModelIndex& index);
@@ -153,6 +164,7 @@ class InstanceView : public QAbstractItemView {
     QElapsedTimer m_pulseClock;
     bool m_introPlayed = false;
     QPointF m_cursorPos;
+    bool m_overPlay = false;
     int m_currentItemsPerRow = -1;
     int m_currentCursorColumn = -1;
     mutable QCache<int, QRect> m_geometryCache;

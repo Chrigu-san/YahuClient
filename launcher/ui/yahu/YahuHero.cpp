@@ -35,6 +35,8 @@
 #include "BaseInstance.h"
 #include "InstanceList.h"
 #include "LaunchProgress.h"
+#include "MMCTime.h"
+#include "YahuInstanceInfo.h"
 #include "YahuPlayButton.h"
 #include "YahuStyle.h"
 #include "icons/IconList.h"
@@ -43,9 +45,9 @@
 using namespace YahuStyle;
 
 namespace {
-constexpr int kHeight = 300;
+constexpr int kHeight = 292;
 constexpr int kMarginX = 28;      // banner inset from the hero's edges
-constexpr int kMarginTop = 24;
+constexpr int kMarginTop = 12;
 constexpr int kMarginBottom = 8;
 constexpr int kInnerPad = 32;     // text inset inside the banner
 constexpr qreal kOrbit = 84.0;    // half the width kept free for the floating instance on the right
@@ -64,13 +66,15 @@ YahuHero::YahuHero(QAction* launchAction,
                    QAction* killAction,
                    QAction* editAction,
                    QAction* folderAction,
+                   QAction* updateAction,
                    const QList<QAction*>& moreActions,
                    QWidget* parent)
-    : QWidget(parent), m_launchAction(launchAction), m_killAction(killAction), m_editAction(editAction), m_folderAction(folderAction)
+    : QWidget(parent), m_launchAction(launchAction), m_killAction(killAction), m_editAction(editAction), m_folderAction(folderAction), m_updateAction(updateAction)
 {
     setObjectName(QStringLiteral("yahuHero"));
     setFixedHeight(kHeight);
     setAttribute(Qt::WA_TranslucentBackground, true);
+    setMouseTracking(true);
 
     m_play = new YahuPlayButton(this);
     connect(m_play, &QAbstractButton::clicked, this, [this] {
@@ -97,6 +101,9 @@ YahuHero::YahuHero(QAction* launchAction,
     m_stopButton = makeGhostButton(tr("Stop"), QStringLiteral("kill"));
     m_stopButton->setObjectName(QStringLiteral("yahuStop"));
     connect(m_stopButton, &QToolButton::clicked, m_killAction, &QAction::trigger);
+    m_updateButton = makeGhostButton(tr("Update"), QStringLiteral("checkupdate"));
+    m_updateButton->setToolTip(tr("Bring all mods, or the whole instance, to a newer version"));
+    connect(m_updateButton, &QToolButton::clicked, m_updateAction, &QAction::trigger);
     m_editButton = makeGhostButton(QString(), QStringLiteral("instance-settings"));
     m_editButton->setToolTip(tr("Edit instance"));
     m_editButton->setFixedWidth(46);
@@ -122,6 +129,7 @@ YahuHero::YahuHero(QAction* launchAction,
     buttons->addWidget(m_launchMenuButton);
     buttons->addSpacing(4);
     buttons->addWidget(m_stopButton);
+    buttons->addWidget(m_updateButton);
     buttons->addWidget(m_editButton);
     buttons->addWidget(m_folderButton);
     buttons->addWidget(m_moreButton);
@@ -129,14 +137,14 @@ YahuHero::YahuHero(QAction* launchAction,
 
     auto* layout = new QVBoxLayout(this);
     // the text block is painted; the buttons sit underneath it, inside the banner (the play button has a 12px glow pad)
-    layout->setContentsMargins(kMarginX + kInnerPad - 12, 0, kMarginX + kInnerPad, kMarginBottom + 16);
+    layout->setContentsMargins(kMarginX + kInnerPad - 12, 0, kMarginX + kInnerPad, kMarginBottom + 18);
     layout->addStretch(1);
     layout->addLayout(buttons);
 
     setStyleSheet(QStringLiteral(R"QSS(
         QToolButton[yahuGhost="true"] {
             background: %1; color: %2; border: 1px solid %3;
-            border-radius: 12px; padding: 0px 14px; min-height: 46px; font-weight: 700;
+            border-radius: 16px; padding: 0px 13px; min-height: 48px; font-weight: 600;
         }
         QToolButton[yahuGhost="true"]:hover { border-color: %4; background: %5; }
         QToolButton[yahuGhost="true"]:pressed { background: %3; }
@@ -150,7 +158,7 @@ YahuHero::YahuHero(QAction* launchAction,
                            fluid ? QStringLiteral("rgba(255,255,255,0.13)") : withAlpha(raisedHi, 0.9).name(QColor::HexArgb), faint.name(),
                            danger.name()));
 
-    for (auto* action : { m_launchAction, m_killAction, m_editAction, m_folderAction }) {
+    for (auto* action : { m_launchAction, m_killAction, m_editAction, m_folderAction, m_updateAction }) {
         connect(action, &QAction::changed, this, &YahuHero::syncActions);
     }
 
@@ -186,7 +194,7 @@ QToolButton* YahuHero::makeGhostButton(const QString& label, const QString& icon
     button->setText(label);
     if (!iconName.isEmpty()) {
         button->setIcon(QIcon::fromTheme(iconName));
-        button->setIconSize(QSize(18, 18));
+        button->setIconSize(QSize(20, 20));
     }
     button->setCursor(Qt::PointingHandCursor);
     button->setToolButtonStyle(label.isEmpty() ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
@@ -223,10 +231,30 @@ void YahuHero::setInstance(BaseInstance* instance)
 void YahuHero::refresh()
 {
     m_libraryEmpty = APPLICATION->instances()->count() == 0;
+    m_chips.clear();
+    m_eyebrow.clear();
     if (m_instance) {
         m_running = m_instance->isRunning();
         m_title = m_instance->name();
-        m_meta = m_instance->getStatusbarDescription();
+        const auto info = YahuInstanceInfo::of(m_instance);
+        if (!info.minecraft.isEmpty()) {
+            m_chips << tr("Minecraft %1").arg(info.minecraft);
+        }
+        if (!info.loader.isEmpty()) {
+            m_chips << info.loader << modCount(YahuInstanceInfo::countMods(m_instance));
+        }
+        const bool times = APPLICATION->settings()->get("ShowGameTime").toBool();
+        if (times && m_instance->totalTimePlayed() > 0) {
+            m_chips << tr("%1 played").arg(Time::prettifyDuration(m_instance->totalTimePlayed(),
+                                                                  APPLICATION->settings()->get("ShowGameTimeWithoutDays").toBool()));
+        }
+        m_eyebrow = m_running                       ? tr("Playing now")
+                    : m_instance->lastLaunch() > 0 ? tr("Jump back in")
+                                                   : tr("Ready to play");
+        m_meta = m_instance->hasCrashed()       ? tr("Minecraft crashed last time. The log is under Edit instance.")
+                 : m_running                    ? tr("Have fun!")
+                 : m_instance->lastLaunch() > 0 ? tr("Last played %1").arg(Time::relativeAgo(m_instance->lastLaunch()))
+                                                : tr("Never played");
         m_icon = APPLICATION->icons()->getIcon(m_instance->iconKey());
     } else if (m_libraryEmpty) {
         m_running = false;
@@ -264,6 +292,8 @@ void YahuHero::syncActions()
     m_stopButton->setVisible(m_running && m_killAction->isEnabled());
     m_editButton->setVisible(hasInstance);
     m_editButton->setEnabled(m_editAction->isEnabled());
+    m_updateButton->setVisible(hasInstance && !m_running);
+    m_updateButton->setEnabled(m_updateAction->isEnabled());
     m_folderButton->setVisible(hasInstance);
     m_folderButton->setEnabled(m_folderAction->isEnabled());
     m_moreButton->setVisible(hasInstance);
@@ -330,11 +360,11 @@ void YahuHero::paintEmblem(QPainter& p, const QPointF& center, qreal t)
     p.restore();
 
     // the icon, drawn from a pixmap so the float stays smooth
-    const QPixmap pm = m_icon.pixmap(QSize(int(kItem), int(kItem)), devicePixelRatioF());
+    const QPixmap pm = squareIcon(m_icon, int(kItem), devicePixelRatioF());
     p.save();
     p.setOpacity(qBound(0.0, m_swap * 1.5, 1.0));
-    p.setRenderHint(QPainter::SmoothPixmapTransform, false);  // keep pixel icons crisp
     const QRectF target(item.x() - size / 2, item.y() - size / 2, size, size);
+    p.setClipPath(rounded(target, 22), Qt::IntersectClip);
     p.drawPixmap(target, pm, QRectF(pm.rect()));
     p.restore();
 }
@@ -392,7 +422,7 @@ void YahuHero::paintEvent(QPaintEvent*)
 
     if (fluid) {
         // Liquid Glass: the banner is one big clear pane over the aurora, the instance glowing inside it
-        paintLiquidGlass(p, banner, 28, this, 0.10);
+        paintLiquidGlass(p, banner, 28, this, 0.12);
         p.save();
         p.setClipPath(rounded(banner, 28));
         const QPointF stage(banner.right() - kInnerPad - kOrbit - 24 + m_look.x() * 6, banner.center().y() - 6 + m_look.y() * 3);
@@ -464,22 +494,58 @@ void YahuHero::paintEvent(QPaintEvent*)
         const qreal slide = (1.0 - m_swap) * 24.0;
         const qreal left = banner.left() + kInnerPad;
         const qreal textWidth = banner.width() - kInnerPad * 2 - kOrbit * 2 - 60;
-        qreal y = banner.top() + 46;
+        qreal y = banner.top() + 28;
 
         p.setOpacity(qBound(0.0, m_swap * 1.6, 1.0));
 
-        QFont title = displayFont(26, QFont::Black);
+        if (!m_eyebrow.isEmpty()) {
+            QFont small = font();
+            small.setWeight(QFont::DemiBold);
+            const QFontMetricsF sm(small);
+            p.setFont(small);
+            p.setPen(m_running ? gold : accentHi);
+            p.drawText(QPointF(left + slide * 0.5, y + sm.ascent()), m_eyebrow);
+            y += sm.height() + 2;
+        } else {
+            y += 18;
+        }
+
+        QFont title = displayFont(27, QFont::Black);
+        title.setLetterSpacing(QFont::PercentageSpacing, 98);
         const QFontMetricsF tm(title);
         p.setFont(title);
         p.setPen(text);
         p.drawText(QPointF(left + slide, y + tm.ascent()), tm.elidedText(m_title, Qt::ElideRight, qMax(80.0, textWidth)));
-        y += tm.height() + 2;
+        y += tm.height() + 8;
 
-        QFont metaFont = font();
-        metaFont.setPointSizeF(metaFont.pointSizeF() + 0.5);
+        // the facts as small glass chips; those that don't fit are left out
+        if (!m_chips.isEmpty()) {
+            QFont chipFont = font();
+            chipFont.setPointSizeF(chipFont.pointSizeF() - 0.5);
+            chipFont.setWeight(QFont::Medium);
+            const QFontMetricsF cm(chipFont);
+            p.setFont(chipFont);
+            qreal x = left + slide * 1.3;
+            for (const QString& chip : m_chips) {
+                const qreal w = cm.horizontalAdvance(chip) + 22;
+                if (x + w > left + qMax(80.0, textWidth) + 40) {
+                    break;
+                }
+                const QRectF r(x, y, w, 26);
+                p.setPen(QPen(withAlpha(Qt::white, 0.08), 1.0));
+                p.setBrush(withAlpha(Qt::white, 0.07));
+                p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 13, 13);
+                p.setPen(mix(muted, text, 0.55));
+                p.drawText(r, Qt::AlignCenter, chip);
+                x += w + 7;
+            }
+            y += 26 + 9;
+        }
+
+        const QFont metaFont = font();
         const QFontMetricsF mm(metaFont);
         p.setFont(metaFont);
-        p.setPen(muted);
+        p.setPen(m_instance && m_instance->hasCrashed() && !m_running ? danger : muted);
         p.drawText(QPointF(left + slide * 1.5, y + mm.ascent()), mm.elidedText(m_meta, Qt::ElideRight, qMax(80.0, textWidth)));
         p.setOpacity(1.0);
     }
@@ -498,18 +564,24 @@ void YahuHero::paintEvent(QPaintEvent*)
             p.drawText(QPointF(play.left() + 14, play.bottom() - 12 + QFontMetricsF(small).ascent() + 4),
                        LaunchProgress::describe(state));
 
-            p.setRenderHint(QPainter::Antialiasing, false);
-            const QRectF track(banner.left() + 4, banner.bottom() - 9, banner.width() - 8, 4);
-            p.fillRect(track, withAlpha(Qt::black, 0.35));
+            // the bar follows the banner's own round corners
+            p.save();
+            p.setClipPath(rounded(banner, fluid ? 28 : kRadiusCard + 4));
+            const QRectF track(banner.left(), banner.bottom() - 4, banner.width(), 4);
+            p.fillRect(track, withAlpha(Qt::white, 0.08));
+            QRectF done = track;
             if (state.fraction >= 0) {
-                p.fillRect(QRectF(track.left(), track.top(), track.width() * qBound(0.0, state.fraction, 1.0), track.height()), accent);
+                done.setWidth(track.width() * qBound(0.0, state.fraction, 1.0));
             } else {
-                // nothing to measure yet: a short block runs back and forth
+                // nothing to measure yet: a short light runs back and forth
                 const qreal w = track.width() * 0.18;
-                const qreal phase = 0.5 + 0.5 * qSin(m_clock.elapsed() / 1000.0 * 2.6);
-                p.fillRect(QRectF(track.left() + (track.width() - w) * phase, track.top(), w, track.height()), accent);
+                done = QRectF(track.left() + (track.width() - w) * (0.5 + 0.5 * qSin(m_clock.elapsed() / 1000.0 * 2.6)), track.top(), w, 4);
             }
-            p.setRenderHint(QPainter::Antialiasing, true);
+            QLinearGradient fill(done.topLeft(), done.topRight());
+            fill.setColorAt(0.0, accentLo);
+            fill.setColorAt(1.0, accentHi);
+            p.fillRect(done, fill);
+            p.restore();
         }
     }
 }

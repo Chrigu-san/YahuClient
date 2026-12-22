@@ -34,6 +34,7 @@
  */
 
 #include "InstanceView.h"
+#include "InstanceList.h"
 
 #include <QAccessible>
 #include <QApplication>
@@ -175,6 +176,7 @@ void InstanceView::animationTick()
 void InstanceView::leaveEvent(QEvent* event)
 {
     setHoveredIndex(QModelIndex());
+    viewport()->update();
     QAbstractItemView::leaveEvent(event);
 }
 
@@ -325,7 +327,7 @@ bool InstanceView::isIndexHidden(const QModelIndex& index) const
 {
     VisualGroup* cat = category(index);
     if (cat) {
-        return cat->collapsed;
+        return cat->closed();
     } else {
         return false;
     }
@@ -372,7 +374,7 @@ QString InstanceView::groupNameAt(const QPoint& point)
 
 int InstanceView::calculateItemsPerRow() const
 {
-    return qFloor((qreal)(contentWidth()) / (qreal)(itemWidth() + m_spacing));
+    return qMax(1, (contentWidth() + m_spacing) / (kCardWidth + m_spacing));
 }
 
 int InstanceView::contentWidth() const
@@ -382,12 +384,43 @@ int InstanceView::contentWidth() const
 
 int InstanceView::itemWidth() const
 {
-    return m_itemWidth;
+    // the cards share the whole row, so the grid ends exactly where the banner does
+    const int perRow = calculateItemsPerRow();
+    return qMax(kCardWidth / 2, (contentWidth() - (perRow - 1) * m_spacing) / perRow);
+}
+
+QRectF InstanceView::playButtonRect(const QRectF& card)
+{
+    return QRectF(card.right() - 16 - 42, card.center().y() - 21, 42, 42);
+}
+
+QModelIndex InstanceView::playButtonAt(const QPoint& pos) const
+{
+    const QModelIndex index = indexAt(pos);
+    if (!index.isValid() || hoverProgress(index) <= 0.0 || !playButtonRect(visualRect(index)).contains(pos)) {
+        return {};
+    }
+    const auto* instance = static_cast<BaseInstance*>(index.data(InstanceList::InstancePointerRole).value<void*>());
+    return instance && instance->canLaunch() && !instance->isRunning() ? index : QModelIndex();
+}
+
+void InstanceView::setExpandAll(bool expand)
+{
+    m_expandAll = expand;
+    scheduleDelayedItemsLayout();
+}
+
+void InstanceView::setEmptyText(const QString& title, const QString& hint)
+{
+    m_emptyTitle = title;
+    m_emptyHint = hint;
+    viewport()->update();
 }
 
 void InstanceView::mousePressEvent(QMouseEvent* event)
 {
     executeDelayedItemsLayout();
+    m_pressedPlay = event->button() == Qt::LeftButton ? playButtonAt(event->pos()) : QModelIndex();
 
     QPoint visualPos = event->pos();
     QPoint geometryPos = event->pos() + offset();
@@ -437,9 +470,11 @@ void InstanceView::mouseMoveEvent(QMouseEvent* event)
 
     setHoveredIndex(event->buttons() == Qt::NoButton ? indexAt(event->pos()) : QModelIndex());
     m_cursorPos = event->position();
-    if (m_hoveredIndex.isValid()) {
-        // the hovered card tilts with every mouse move
-        viewport()->update(visualRect(m_hoveredIndex).adjusted(-16, -16, 16, 16));
+    const bool play = event->buttons() == Qt::NoButton && playButtonAt(event->pos()).isValid();
+    if (play != m_overPlay) {
+        m_overPlay = play;
+        viewport()->setCursor(play ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        viewport()->update();  // the button on the card gets brighter
     }
 
     QPoint topLeft;
@@ -523,6 +558,13 @@ void InstanceView::mouseReleaseEvent(QMouseEvent* event)
 
     setState(NoState);
 
+    if (m_pressedPlay.isValid() && event->button() == Qt::LeftButton && playButtonAt(event->pos()) == m_pressedPlay) {
+        const QPersistentModelIndex play = m_pressedPlay;
+        m_pressedPlay = QModelIndex();
+        emit playRequested(play);
+        return;
+    }
+
     if (index == m_pressedIndex && index.isValid()) {
         if (event->button() == Qt::LeftButton) {
             emit clicked(index);
@@ -544,6 +586,9 @@ void InstanceView::mouseDoubleClickEvent(QMouseEvent* event)
     executeDelayedItemsLayout();
 
     QModelIndex index = indexAt(event->pos());
+    if (playButtonAt(event->pos()).isValid()) {
+        return;  // the first click of the two already started it
+    }
     if (!index.isValid() || !(index.flags() & Qt::ItemIsEnabled) || (m_pressedIndex != index)) {
         QMouseEvent me(QEvent::MouseButtonPress, event->position(), event->scenePosition(), event->globalPosition(), event->button(),
                        event->buttons(), event->modifiers());
@@ -574,7 +619,7 @@ void InstanceView::setPaintCat(bool visible)
     }
 }
 
-void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
+void InstanceView::paintEvent(QPaintEvent* event)
 {
     executeDelayedItemsLayout();
 
@@ -593,9 +638,9 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
         painter.setRenderHint(QPainter::Antialiasing, true);
         const QRect bounds = viewport()->rect();
 
-        const QString title = tr("Your library is empty");
-        const QString hint = tr("Instances you create or import show up here.");
-        QFont titleFont = YahuStyle::displayFont(26);
+        const QString title = m_emptyTitle.isEmpty() ? tr("Your library is empty") : m_emptyTitle;
+        const QString hint = m_emptyTitle.isEmpty() ? tr("Instances you create or import show up here.") : m_emptyHint;
+        QFont titleFont = YahuStyle::displayFont(20);
         QFont hintFont = QApplication::font();
         hintFont.setPointSizeF(hintFont.pointSizeF() + 1);
 
@@ -604,10 +649,6 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
         const int blockHeight = titleMetrics.height() + 10 + hintMetrics.height() * 2;
         QRect titleRect(bounds.left() + 20, bounds.center().y() - blockHeight / 2, bounds.width() - 40, titleMetrics.height());
         QRect hintRect(titleRect.left(), titleRect.bottom() + 10, titleRect.width(), hintMetrics.height() * 2);
-
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(palette().color(QPalette::Highlight));
-        painter.drawRoundedRect(QRectF(bounds.center().x() - 18, titleRect.top() - 22, 36, 5), 2.5, 2.5);
 
         painter.setFont(titleFont);
         painter.setPen(palette().color(QPalette::WindowText));
@@ -644,6 +685,9 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
         }
         Qt::ItemFlags flags = index.flags();
         option.rect = visualRect(index);
+        if (!option.rect.adjusted(-20, -20, 20, 24).intersects(event->rect())) {
+            continue;
+        }
         option.features |= QStyleOptionViewItem::WrapText;
         if (flags & Qt::ItemIsSelectable && selectionModel()->isSelected(index)) {
             option.state |= selectionModel()->isSelected(index) ? QStyle::State_Selected : QStyle::State_None;
@@ -695,10 +739,9 @@ void InstanceView::resizeEvent([[maybe_unused]] QResizeEvent* event)
     if (newItemsPerRow != m_currentItemsPerRow) {
         m_currentCursorColumn = -1;
         m_currentItemsPerRow = newItemsPerRow;
-        updateGeometries();
-    } else {
-        updateScrollbar();
     }
+    // the cards grow and shrink with the window
+    updateGeometries();
 }
 
 void InstanceView::dragEnterEvent(QDragEnterEvent* event)
@@ -835,7 +878,7 @@ QRect InstanceView::geometryRect(const QModelIndex& index) const
 
     QRect out;
     out.setTop(cat->verticalPosition() + cat->headerHeight() + 5 + cat->rowTopOf(index));
-    out.setLeft(m_spacing + x * (itemWidth() + m_spacing));
+    out.setLeft(m_leftMargin + x * (itemWidth() + m_spacing));
     out.setSize(itemDelegate()->sizeHint(option, index));
     m_geometryCache.insert(row, new QRect(out));
     return out;
@@ -962,7 +1005,7 @@ QModelIndex InstanceView::moveCursor(QAbstractItemView::CursorAction cursorActio
                 int prevGroupIndex = group_index - 1;
                 while (prevGroupIndex >= 0) {
                     auto prevGroup = m_groups[prevGroupIndex];
-                    if (prevGroup->collapsed) {
+                    if (prevGroup->closed()) {
                         prevGroupIndex--;
                         continue;
                     }
@@ -990,7 +1033,7 @@ QModelIndex InstanceView::moveCursor(QAbstractItemView::CursorAction cursorActio
                 int nextGroupIndex = group_index + 1;
                 while (nextGroupIndex < m_groups.size()) {
                     auto nextGroup = m_groups[nextGroupIndex];
-                    if (nextGroup->collapsed) {
+                    if (nextGroup->closed()) {
                         nextGroupIndex++;
                         continue;
                     }
@@ -1025,7 +1068,7 @@ QModelIndex InstanceView::moveCursor(QAbstractItemView::CursorAction cursorActio
                 int prevGroupIndex = group_index - 1;
                 while (prevGroupIndex >= 0) {
                     auto prevGroup = m_groups[prevGroupIndex];
-                    if (prevGroup->collapsed) {
+                    if (prevGroup->closed()) {
                         prevGroupIndex--;
                         continue;
                     }
@@ -1049,7 +1092,7 @@ QModelIndex InstanceView::moveCursor(QAbstractItemView::CursorAction cursorActio
                 int nextGroupIndex = group_index + 1;
                 while (nextGroupIndex < m_groups.size()) {
                     auto nextGroup = m_groups[nextGroupIndex];
-                    if (nextGroup->collapsed) {
+                    if (nextGroup->closed()) {
                         nextGroupIndex++;
                         continue;
                     }

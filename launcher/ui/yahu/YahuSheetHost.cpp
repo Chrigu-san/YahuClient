@@ -169,9 +169,11 @@ void YahuSheetHost::place(QWidget* w)
     Sheet& sheet = m_sheets[w];
     const QRect area = overlayRect();
     m_placing = true;
-    // dialogs that pin their own size (fixed-size layouts, setFixedSize) would refuse to cover the window
-    if (auto* layout = w->layout(); layout && layout->sizeConstraint() != QLayout::SetDefaultConstraint) {
-        layout->setSizeConstraint(QLayout::SetDefaultConstraint);
+    // dialogs that pin their own size (fixed-size layouts, setFixedSize) would refuse to cover the window; and a page whose content
+    // wants more room than there is must not grow past the lower edge, where its buttons are
+    const auto constraint = sheet.page ? QLayout::SetNoConstraint : QLayout::SetDefaultConstraint;
+    if (auto* layout = w->layout(); layout && layout->sizeConstraint() != constraint) {
+        layout->setSizeConstraint(constraint);
     }
     w->setMinimumSize(0, 0);
     w->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
@@ -216,7 +218,7 @@ void YahuSheetHost::appear(QWidget* w)
     if (!sheet.natural.isValid()) {
         // what the content really needs, never less than what the window chose for itself before we got it
         sheet.natural = contentNeed(w).expandedTo(w->size()).expandedTo(w->minimumSizeHint());
-        sheet.page = qobject_cast<QMainWindow*>(w) || w->inherits("PageDialog") || w->inherits("NewInstanceDialog") || w->inherits("YahuCreateDialog") ||
+        sheet.page = qobject_cast<QMainWindow*>(w) || w->inherits("PageDialog") || w->inherits("NewInstanceDialog") || w->inherits("YahuCreateDialog") || w->inherits("YahuUpgradeDialog") ||
                      w->inherits("ResourceDownloadDialog") || sheet.natural.width() > area.width() * 0.62 ||
                      sheet.natural.height() > area.height() * 0.72;
     }
@@ -225,6 +227,7 @@ void YahuSheetHost::appear(QWidget* w)
         // Windows doesn't reliably make these overlay windows see-through, so the launcher behind the card is drawn
         // from a snapshot instead of relying on transparency (it used to show up as plain black)
         sheet.backdrop = m_window->grab();
+        sheet.frost = fluid ? frosted(sheet.backdrop) : QPixmap();
     }
 
     // never two entrances at once: a second one would pull the card back and forth
@@ -270,9 +273,9 @@ void YahuSheetHost::paintChrome(QWidget* w)
         } else {
             p.fillRect(r, ink);
         }
-        p.setPen(QPen(withAlpha(Qt::white, 0.06), 1.0));
-        p.drawLine(QPointF(0, bar + kPageHeader + slide + 0.5), QPointF(r.width(), bar + kPageHeader + slide + 0.5));
         if (!fluid) {
+            p.setPen(QPen(withAlpha(Qt::white, 0.06), 1.0));
+            p.drawLine(QPointF(0, bar + kPageHeader + slide + 0.5), QPointF(r.width(), bar + kPageHeader + slide + 0.5));
             p.fillRect(QRectF(28, bar + kPageHeader + slide - 1, 52, 2), accent);
         }
         p.setFont(displayFont(15, QFont::Bold));
@@ -285,8 +288,14 @@ void YahuSheetHost::paintChrome(QWidget* w)
     if (!sheet.backdrop.isNull()) {
         p.drawPixmap(r, sheet.backdrop);
     }
+    if (!sheet.frost.isNull()) {
+        // the launcher goes out of focus behind the card
+        p.setOpacity(sheet.enter);
+        p.drawPixmap(r, sheet.frost);
+        p.setOpacity(1.0);
+    }
     // dim the launcher so the card stands out, but keep it recognisable
-    p.fillRect(r, withAlpha(QColor(0, 0, 0), 0.5 * sheet.enter));
+    p.fillRect(r, withAlpha(QColor(0, 0, 0), (fluid ? 0.42 : 0.5) * sheet.enter));
     const QRectF card = QRectF(w->property("_yahu_card").toRect()).translated(0, slide).adjusted(0.5, 0.5, -0.5, -0.5);
     const QPainterPath shape = rounded(card, kRadiusCard + 2);
     // soft shadow under the card
@@ -296,7 +305,7 @@ void YahuSheetHost::paintChrome(QWidget* w)
         p.drawPath(rounded(card.adjusted(-i * 2, -i * 2 + 6, i * 2, i * 2 + 6), kRadiusCard + 2 + i * 2));
     }
     if (fluid) {
-        paintLiquidGlass(p, card, kRadiusCard + 8, w, 0.45);
+        paintLiquidGlass(p, card, 24, w, 0.40);
     } else {
         p.fillPath(shape, mix(surface, Qt::black, 0.15));
     }
@@ -311,7 +320,7 @@ void YahuSheetHost::paintChrome(QWidget* w)
     p.setPen(text);
     p.drawText(QRectF(card.left() + 22, card.top(), card.width() - 90, kCardHeader), Qt::AlignVCenter | Qt::AlignLeft,
                QFontMetrics(p.font()).elidedText(cleanTitle(w), Qt::ElideRight, int(card.width() - 90)));
-    p.setPen(QPen(line, 1.0));
+    p.setPen(QPen(fluid ? withAlpha(Qt::white, 0.07) : line, 1.0));
     p.drawLine(QPointF(card.left() + kCardPad, card.top() + kCardHeader - 6), QPointF(card.right() - kCardPad, card.top() + kCardHeader - 6));
 }
 

@@ -142,6 +142,9 @@ VisualGroup::HitResults VisualGroup::hitScan(const QPoint& pos) const
 
 void VisualGroup::drawHeader(QPainter* painter, const QStyleOptionViewItem& option) const
 {
+    if (headless()) {
+        return;
+    }
     QRect optRect = option.rect;
     optRect.setTop(optRect.top() + 7);
     QFont font = QApplication::font();
@@ -160,16 +163,16 @@ void VisualGroup::drawHeader(QPainter* painter, const QStyleOptionViewItem& opti
     penColor.setAlphaF(0.6f);
 
     // sizes and offsets, to keep things consistent below
-    const int arrowOffsetLeft = optRect.left() + fontMetrics.height() / 2 + 4;
-    const int textOffsetLeft = arrowOffsetLeft + fontMetrics.height() / 2 + 10;
+    const int arrowOffsetLeft = optRect.left() + 11;
+    const int textOffsetLeft = arrowOffsetLeft + 15;
     const int centerHeight = optRect.top() + fontMetrics.height() / 2;
-    const QString& textToDraw = text.isEmpty() ? QObject::tr("My instances") : text;
+    const QString& textToDraw = text.isEmpty() ? QObject::tr("Without a group") : text;
 
     // BEGIN: arrow
     {
         constexpr int arrowSize = 6;
         QPolygon arrowPolygon;
-        if (collapsed) {
+        if (closed()) {
             arrowPolygon << QPoint(arrowOffsetLeft - arrowSize / 2, centerHeight - arrowSize)
                          << QPoint(arrowOffsetLeft + arrowSize / 2, centerHeight)
                          << QPoint(arrowOffsetLeft - arrowSize / 2, centerHeight + arrowSize);
@@ -219,8 +222,21 @@ int VisualGroup::totalHeight() const
     return headerHeight() + contentHeight();
 }
 
-int VisualGroup::headerHeight()
+bool VisualGroup::headless() const
 {
+    return text.isEmpty() && view->m_groups.size() <= 1;
+}
+
+bool VisualGroup::closed() const
+{
+    return collapsed && !headless() && !view->m_expandAll;
+}
+
+int VisualGroup::headerHeight() const
+{
+    if (headless()) {
+        return 0;
+    }
     QFont font(QApplication::font());
     font.setBold(true);
     QFontMetrics fontMetrics(font);
@@ -239,7 +255,7 @@ int VisualGroup::headerHeight()
 
 int VisualGroup::contentHeight() const
 {
-    if (collapsed) {
+    if (closed()) {
         return 0;
     }
     auto last = rows[numRows() - 1];

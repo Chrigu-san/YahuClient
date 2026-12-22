@@ -333,7 +333,7 @@ void YahuComingSoon::paintEvent(QPaintEvent*)
         const QPainterPath shape = rounded(r, kRadiusCard);
         p.fillPath(shape, mix(raised, raisedHi, hover));
 
-        // preview area with its own darker floor and a cursor-following sheen
+        // preview area with its own darker floor
         const QRectF area(r.left() + 10, r.top() + 10, r.width() - 20, kPreview);
         p.setBrush(withAlpha(ink, 0.7));
         p.drawRoundedRect(area, kRadiusControl, kRadiusControl);
@@ -342,12 +342,6 @@ void YahuComingSoon::paintEvent(QPaintEvent*)
         p.setRenderHint(QPainter::Antialiasing, false);
         paintPreview(p, i, area, t, hover);
         p.restore();
-        if (hover > 0.01 && r.contains(m_cursor)) {
-            QRadialGradient sheen(m_cursor, r.width() * 0.8);
-            sheen.setColorAt(0.0, QColor(255, 255, 255, int(22 * hover)));
-            sheen.setColorAt(1.0, QColor(255, 255, 255, 0));
-            p.fillPath(shape, sheen);
-        }
 
         p.setBrush(Qt::NoBrush);
         p.setPen(QPen(mix(withAlpha(text, 0.07), withAlpha(tone, 0.6), hover), 1.0));
