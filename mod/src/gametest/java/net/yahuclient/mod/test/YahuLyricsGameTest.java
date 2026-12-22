@@ -8,6 +8,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.yahuclient.mod.YahuMod;
 import net.yahuclient.mod.config.LyricsFont;
@@ -32,6 +33,7 @@ public class YahuLyricsGameTest implements FabricClientGameTest {
 			mc.options.guiScale().set(3);
 			mc.resizeGui();
 			mc.options.renderDistance().set(8);
+			mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
 			YahuMod.config().skybox.enabled = false;
 			userLook(YahuMod.config().lyrics);
 		});
@@ -52,6 +54,18 @@ public class YahuLyricsGameTest implements FabricClientGameTest {
 			server.runCommand("fill 0 178 80 68 265 80 minecraft:deepslate_bricks");
 			context.waitTicks(28);
 			shot(context, "day-wall-80");
+			if (FabricLoader.getInstance().isModLoaded("distanthorizons")) {
+				// the wall lies beyond the chunks now: only Distant Horizons still draws it
+				context.waitTicks(400);
+				context.runOnClient(mc -> mc.options.renderDistance().set(2));
+				for (int i = 0; i < 3; i++) {
+					context.waitTicks(200);
+					context.runOnClient(mc -> YahuMod.showTestLyrics(LINE, 1, NEXT, "Orbit Test"));
+					shot(context, "day-wall-distant-" + i);
+				}
+				context.runOnClient(mc -> mc.options.renderDistance().set(8));
+				return;  // the far land takes its time, and the rest is the same with it
+			}
 			server.runCommand("fill 0 178 80 68 265 80 minecraft:air");
 			context.runOnClient(mc -> {
 				var l = YahuMod.config().lyrics;
