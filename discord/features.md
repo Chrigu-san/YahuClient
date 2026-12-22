@@ -157,6 +157,7 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
 - Tasten Widget sitzt jetzt über dem Chat statt mittendrin
 - **Yahu Menü komplett neu:** ganzer Bildschirm, links alle Mods mit Schalter, rechts Einstellungen und Vorschau. Kantiger Stahl Look, auch bei allen anderen Menüs und den HUD Widgets
 - **Winter:** Schnee auf den Knöpfen, Eiszapfen und Lichterketten, auch im Launcher schneit es
+- **Lyrics:** gestochen scharfer Text mit sauberer Umrandung, verschwindet hinter Bergen und am Horizont
 - **Weniger Last:** der Launcher ruht, während du spielst, und Regen und HUD rechnen viel sparsamer
 
 ## 🔜 Bald

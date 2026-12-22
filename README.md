@@ -46,7 +46,7 @@ own account.
   the buttons, and Christmas lights hang along the top (from December 1 to January 6; all of it can be switched off). The
   Yahu Mods button (title screen and pause menu) or Right Shift opens the Yahu menu, a full-screen console with every mod
   on the left and its settings on the right: a pixel-exact PvP crosshair, karaoke lyrics in the sky for
-  the song you play in Spotify or your browser (line by line, word by word or kinetic), and custom skies (a black hole, a
+  the song you play in Spotify or your browser (line by line, word by word or kinetic; mountains stand in front of them), and custom skies (a black hole, a
   real-looking day, golden hour, aurora, nebula, or a picture of your own), plus a hotbar and inventory look (every container; stack numbers stay in Minecraft's own font) in several
   styles.
 - **Sign-in:** Players sign in through the official Microsoft login page in their browser. The launcher receives a token
