@@ -64,9 +64,31 @@ public final class ModernSprites {
 		return true;
 	}
 
-	/** Things that float over everything: toasts and tooltips, as dark glass; false for other sprites. */
+	/** Things that float over everything: windows, toasts and tooltips, as dark glass; false for other sprites. */
 	private static boolean floating(GuiGraphicsExtractor g, String path, int x, int y, int w, int h) {
+		if (path.startsWith("advancements/tab_")) {
+			// 4 pixels of each tab reach under the window; the chosen one is brighter and touches it
+			boolean chosen = path.endsWith("selected");
+			float in = chosen ? 0 : 3;
+			float left = path.contains("tab_right") ? 4 : path.contains("tab_left") ? in : 1, right = path.contains("tab_left") ? 4 : path.contains("tab_right") ? in : 1;
+			float top = path.contains("tab_below") ? 4 : path.contains("tab_above") ? in : 1, bottom = path.contains("tab_above") ? 4 : path.contains("tab_below") ? in : 1;
+			Glass.pane(g, x + left, y + top, w - left - right, h - top - bottom, 4, chosen ? 0xF03A4254 : 0xD0161922, chosen ? 0x80FFFFFF : 0x28FFFFFF, 1f);
+			return true;
+		}
 		switch (path) {
+			// the friends and social windows and the popups
+			case "friends/background", "friends/background_dark", "popup/background", "social_interactions/background" -> {
+				Draw.shadow(g, x, y, w, h, 7, 0.8f);
+				Glass.pane(g, x, y, w, h, 7, 0xF2141720, 0x34FFFFFF, 1f);
+			}
+			case "friends/button", "friends/button_highlighted", "friends/button_disabled" -> {
+				boolean chosen = !path.endsWith("disabled"), hot = path.endsWith("highlighted");
+				Glass.pane(g, x + 1, y + 1, w - 2, h - 2, 5, chosen ? 0xF03A4254 : 0xE0161922, hot ? 0x90FFFFFF : chosen ? 0x60FFFFFF : 0x28FFFFFF, 1f);
+			}
+			case "friends/toast_background" -> {
+				Draw.shadow(g, x + 2, y + 2, w - 4, h - 4, 5, 0.7f);
+				Glass.pane(g, x + 2, y + 2, w - 4, h - 4, 5, 0xF0161922, 0x30FFFFFF, 1f);
+			}
 			case "toast/recipe", "toast/advancement", "toast/system", "toast/tutorial", "toast/now_playing" -> {
 				Draw.shadow(g, x + 2, y + 2, w - 4, h - 4, 5, 0.7f);
 				Glass.pane(g, x + 2, y + 2, w - 4, h - 4, 5, 0xF0161922, 0x30FFFFFF, 1f);
@@ -84,6 +106,28 @@ public final class ModernSprites {
 			}
 		}
 		return true;
+	}
+
+	/** The advancements window: a glass frame around the tree, which is already drawn inside it; false for other textures. */
+	public static boolean window(GuiGraphicsExtractor g, Identifier texture, int x, int y, int w, int h) {
+		if (!Look.on() || !texture.getPath().equals("textures/gui/advancements/window.png") || w != 252 || h != 140) {
+			return false;
+		}
+		windowFrame(g, x, y, w, h);
+		return true;
+	}
+
+	/** The frame of the advancements window in any size: 9 pixels wide, 18 at the top for the title. */
+	public static void windowFrame(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+		int[][] sides = {{0, 0, w, 18}, {0, h - 9, w, h}, {0, 18, 9, h - 9}, {w - 9, 18, w, h - 9}};
+		for (int[] s : sides) {
+			g.enableScissor(x + s[0], y + s[1], x + s[2], y + s[3]);
+			Draw.roundGradient(g, x, y, w, h, 6, 0xF6262B38, 0xF6141720);
+			g.disableScissor();
+		}
+		Draw.outline(g, x, y, w, h, 6, 0x24FFFFFF, 0x50FFFFFF);
+		Draw.outline(g, x + 9, y + 18, w - 18, h - 27, 0, 0x30FFFFFF);
+		TextTint.nextTitle = true;
 	}
 
 	/** Sprites inside containers that match Minecraft's light panels, as glass; false for other sprites. */

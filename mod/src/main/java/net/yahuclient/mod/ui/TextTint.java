@@ -6,6 +6,8 @@ import net.yahuclient.mod.inventory.InventoryLook;
 public final class TextTint {
 	/** Everything drawn right now sits on dark glass (toasts). */
 	public static boolean onDark;
+	/** The next dark title belongs to a window that was just redrawn as dark glass. */
+	static boolean nextTitle;
 
 	private TextTint() {
 	}
@@ -21,6 +23,10 @@ public final class TextTint {
 			}
 			int light = 299 * (rgb >> 16) + 587 * ((rgb >> 8) & 0xFF) + 114 * (rgb & 0xFF);
 			return light < 90_000 ? (color & 0xFF000000) | 0xC4C9D4 : color;
+		}
+		if (nextTitle && rgb == 0x404040) {
+			nextTitle = false;
+			return (color & 0xFF000000) | 0xE4E7EE;
 		}
 		if (!InventoryLook.darkPanel()) {
 			return color;

@@ -147,6 +147,11 @@ public class YahuLookGameTest implements FabricClientGameTest {
 			context.waitForScreen(PauseScreen.class);
 			context.waitTicks(8);
 			shot("pause");
+			open(() -> new net.minecraft.client.gui.screens.friends.FriendsOverlayScreen(new PauseScreen(true)), "friends");
+			open(net.minecraft.client.gui.screens.social.SocialInteractionsScreen::new, "social");
+			open(() -> new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(Minecraft.getInstance().player.connection.getAdvancements()), "advancements");
+			open(() -> new net.minecraft.client.gui.components.PopupScreen.Builder(new PauseScreen(true), Component.literal("A popup"))
+					.addMessage(Component.literal("Something to decide.")).addButton(Component.literal("Okay"), p -> { }).build(), "popup");
 			open(() -> new KeyBindsScreen(new PauseScreen(true), Minecraft.getInstance().options), "keys-in-world");
 			open(() -> new net.yahuclient.mod.hud.HudEditor(null, () -> { }), "hud-editor");
 			context.setScreen(() -> null);

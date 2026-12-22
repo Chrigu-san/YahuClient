@@ -42,7 +42,8 @@ public abstract class GuiGraphicsExtractorMixin {
 			cancellable = true)
 	private void yahu$containerPanel(RenderPipeline pipeline, Identifier texture, int x, int y, float u, float v, int width, int height, int srcWidth,
 			int srcHeight, int textureWidth, int textureHeight, int color, CallbackInfo ci) {
-		if (net.yahuclient.mod.inventory.InventoryLook.replaceContainerTexture((GuiGraphicsExtractor) (Object) this, texture, x, y, width, height, textureWidth)) {
+		if (net.yahuclient.mod.inventory.InventoryLook.replaceContainerTexture((GuiGraphicsExtractor) (Object) this, texture, x, y, width, height, textureWidth)
+				|| ModernSprites.window((GuiGraphicsExtractor) (Object) this, texture, x, y, width, height)) {
 			ci.cancel();
 			return;
 		}

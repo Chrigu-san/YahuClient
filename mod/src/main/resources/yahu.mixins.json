@@ -27,6 +27,7 @@
 		"KeyEntryMixin",
 		"MenuTabButtonMixin",
 		"OptionsBlurMixin",
+		"PaginatedAdvancementsMixin",
 		"PlainTextButtonMixin",
 		"SelectionListMixin",
 		"SkyRendererMixin",

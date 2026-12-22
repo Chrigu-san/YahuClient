@@ -152,7 +152,7 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
 - Bibliothek mit Suche (Strg+F) und Sortierung
 - **Tastenbelegung im Spiel:** Suchleiste (Aktion, Mod oder Taste) und der Schalter **Nur doppelt belegte**, der alle Tasten mit mehreren Aktionen zeigt
 - Neue, saubere Schrift im Spiel, auch bei den Stack Zahlen im Inventar
-- Glas Look jetzt für **alle** Inventare: Ofen, Amboss, Zaubertisch, Braustand, Händler, Leuchtfeuer, Rezeptbuch und mehr
+- Glas Look jetzt für **alle** Inventare: Ofen, Amboss, Zaubertisch, Braustand, Händler, Leuchtfeuer, Rezeptbuch und mehr. Dazu Freunde, Fortschritte und Popups
 - Tasten Widget sitzt jetzt über dem Chat statt mittendrin
 
 ## 🔜 Bald

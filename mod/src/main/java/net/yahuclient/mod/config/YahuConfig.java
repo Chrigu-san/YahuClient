@@ -134,7 +134,7 @@ public final class YahuConfig {
 	}
 
 	/** Above the chat: at the bottom left, where it was before, chat messages ran through the keys. */
-	private static final int KEYS_Y = 430;
+	private static final int KEYS_Y = 520;
 	private static final int KEYS_Y_OLD = 900;
 
 	/** The HUD: small widgets on the game screen, each placeable anywhere (drag them in the HUD editor). */
