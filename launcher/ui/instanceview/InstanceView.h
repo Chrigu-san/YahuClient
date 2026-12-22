@@ -123,6 +123,7 @@ class InstanceView : public QAbstractItemView {
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void showEvent(QShowEvent* event) override;
+    bool event(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
@@ -155,6 +156,8 @@ class InstanceView : public QAbstractItemView {
     void setHoveredIndex(const QModelIndex& index);
     void animationTick();
     bool anyInstanceRunning() const;
+    // Draws the cards of running instances again (their dot pulses); false if none is running.
+    bool pulseRunning();
     void ensureAnimating();
     QPersistentModelIndex m_hoveredIndex;
     QHash<QPersistentModelIndex, qreal> m_hoverProgress;

@@ -41,6 +41,10 @@ loom {
 	runs {
 		named("clientGameTest") {
 			vmArgs "-Dfabric.noGui=true", "-Djava.awt.headless=true", "-Dyahu.test=${project.findProperty('yahuTest') ?: 'all'}"
+			// -PyahuShader=pack.zip: the lyrics test turns this Iris shader pack on
+			if (project.hasProperty('yahuShader')) {
+				vmArgs "-Dyahu.shader=${project.property('yahuShader')}"
+			}
 			// -PyahuMods=file: also load the mods listed in that file (one path per line), to test next to other mods
 			if (project.hasProperty('yahuMods')) {
 				vmArgs "-Dfabric.addMods=@${project.property('yahuMods')}"

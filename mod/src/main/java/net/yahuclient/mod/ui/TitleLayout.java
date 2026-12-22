@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -18,11 +17,12 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.yahuclient.mod.winter.Winter;
 
 /**
- * The main menu in the Yahu layout: everything centered and calm. The logo with the word mark under it, a short column
- * of slim glass buttons with spaced capital letters, the small icon buttons (settings and Minecraft's own) in a row at
- * the bottom, and a close X in the top right corner instead of a Quit button.
+ * The main menu in the Yahu layout: a console down the left side. The logo and the big word mark on top, under them a
+ * column of steel buttons with heavy capitals, the small icon buttons (settings and Minecraft's own) in a row at the foot;
+ * the rest of the screen belongs to the panorama.
  *
  * It only moves and restyles the widgets the title screen (and other mods, like Mod Menu's "Mods") built, so every button
  * keeps doing what it did.
@@ -30,6 +30,8 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 public final class TitleLayout {
 	/** Column buttons, drawn with a spaced capital label (see AbstractButtonMixin). */
 	public static final Set<Object> NAV = Collections.newSetFromMap(new WeakHashMap<>());
+	/** Entries of the main menu's column: their label stands at the left. */
+	private static final Set<Object> LEFT = Collections.newSetFromMap(new WeakHashMap<>());
 	/** Buttons shown as an icon instead of their label. */
 	public static final Map<Object, String> ICON = new WeakHashMap<>();
 	/** Column buttons drawn a little quieter (Quit). */
@@ -38,12 +40,16 @@ public final class TitleLayout {
 	public static final Set<Object> CORNER = Collections.newSetFromMap(new WeakHashMap<>());
 	private static final Map<Object, float[]> HOVER = new WeakHashMap<>();
 
-	public static final int ITEM_H = 20;
-	private static final int ITEM_GAP = 5;
+	public static final int ITEM_H = 23;
+	private static final int ITEM_GAP = 4;
 	public static final int LOGO = 46;
+	/** The logo on the main menu, beside the word mark. */
+	private static final int MARK = 38;
+	private static final int MARK_GAP = 20;
 	private static final int ICON_SIZE = 20;
 
 	private static int logoTop = 30;
+	private static int columnX = 40, columnW = 190;
 	private static long lastFrame = System.nanoTime();
 	private static float dt;
 
@@ -94,17 +100,26 @@ public final class TitleLayout {
 			QUIET.add(quit);
 		}
 
-		int width = Math.min(200, screen.width - 40);
-		int cx = screen.width / 2;
-		int total = LOGO + 6 + 9 + 18 + column.size() * (ITEM_H + ITEM_GAP) - ITEM_GAP;
-		logoTop = Math.max(10, (screen.height - total) / 2 - 10);
-		int y = logoTop + LOGO + 6 + 9 + 18;
+		int width = Math.min(190, screen.width - 40);
+		int left = Math.max(20, Math.round(screen.width * .075f));
+		columnX = left;
+		columnW = width;
+		// the column in the middle of the height, but clear of the icons at the foot
+		int foot = screen.height - 34 - 10;
+		int gap = ITEM_GAP, item = ITEM_H;
+		while (item > 16 && MARK + MARK_GAP + column.size() * (item + gap) > foot - 10) {
+			item--;  // many buttons (other mods') on a small screen
+		}
+		int total = MARK + MARK_GAP + column.size() * (item + gap) - gap;
+		logoTop = Math.max(10, Math.min((screen.height - total) / 2 - 12, foot - total));
+		int y = logoTop + MARK + MARK_GAP;
 		for (AbstractWidget w : column) {
-			w.setPosition(cx - width / 2, y);
+			w.setPosition(left, y);
 			w.setWidth(width);
-			w.setHeight(ITEM_H);
+			w.setHeight(item);
 			NAV.add(w);
-			y += ITEM_H + ITEM_GAP;
+			LEFT.add(w);
+			y += item + gap;
 		}
 
 		// settings first, then Minecraft's own small buttons, in one row at the bottom
@@ -112,15 +127,14 @@ public final class TitleLayout {
 			icon(options, "gear");
 			icons.add(0, options);
 		}
-		int rowW = icons.size() * ICON_SIZE + Math.max(0, icons.size() - 1) * 6;
-		int x = cx - rowW / 2;
+		int x = left;
 		for (AbstractWidget w : icons) {
 			w.setPosition(x, screen.height - 34);
 			x += w.getWidth() + 6;
 		}
 	}
 
-	/** Gives a screen's text buttons the main menu's look (spaced capitals) without moving them: the pause menu. */
+	/** Gives a screen's text buttons the main menu's look (heavy capitals) without moving them: the pause menu. */
 	public static void restyle(List<AbstractWidget> widgets) {
 		for (AbstractWidget w : widgets) {
 			if (w instanceof AbstractButton && w.getWidth() > 40 && !(w instanceof PlainTextButton)) {
@@ -160,47 +174,55 @@ public final class TitleLayout {
 		lastFrame = now;
 	}
 
-	/** The logo and the word mark, centered above the column. */
+	/** The dark side of the screen the console stands on, running out to the right. */
+	public static void shade(GuiGraphicsExtractor g) {
+		int w = columnX + columnW + 130, h = g.guiHeight();
+		// Minecraft only has gradients from top to bottom: drawn turned by a quarter
+		g.pose().pushMatrix();
+		g.pose().translate(0, h);
+		g.pose().rotate((float) (-Math.PI / 2));
+		g.fillGradient(0, 0, h, w, 0xE6050609, 0x00050609);
+		g.pose().popMatrix();
+	}
+
+	/** The logo and the word mark above the column. */
 	public static void drawLogo(GuiGraphicsExtractor g, int width, float alpha) {
-		float x = (width - LOGO) / 2f, y = logoTop;
-		// the glass tile leans to the cursor like the buttons, and gets rained on too
+		float x = columnX, y = logoTop;
+		// the tile leans to the cursor like the buttons
 		double[] m = GlassFx.mouse();
-		boolean hot = m[0] >= x && m[0] < x + LOGO && m[1] >= y && m[1] < y + LOGO;
-		GlassFx.State s = GlassFx.begin(g, LOGO_KEY, x, y, LOGO, LOGO, hot, false, 26);
-		Icons.draw(g, "logo_a", Icons.LOGO_A, x, y, LOGO, Theme.alpha(0xFFFFFFFF, alpha));
-		// only on the tile itself: the rounded square inside the logo (8 % in from each side, corners of 26 %)
-		s.rain.draw(g, x, y, alpha, x + LOGO * .08f, y + LOGO * .08f, LOGO * .84f, LOGO * .84f, LOGO * .26f);
+		boolean hot = m[0] >= x && m[0] < x + MARK && m[1] >= y && m[1] < y + MARK;
+		GlassFx.begin(g, LOGO_KEY, x, y, MARK, MARK, hot, false, 26);
+		Icons.draw(g, "logo_a", Icons.LOGO_A, x, y, MARK, Theme.alpha(0xFFFFFFFF, alpha));
 		GlassFx.end();
-		Spaced.draw(g, Theme.display("YAHU"), width / 2f, logoTop + LOGO + 7, 2.6f, Theme.alpha(0xFFDCDFE6, alpha), true);
-		Spaced.draw(g, Theme.ui("CLIENT"), width / 2f, logoTop + LOGO + 18, 3.2f, Theme.alpha(0x8CCDD2DC, alpha), true);
+		float tx = x + MARK + 9;
+		Caps.TITLE.draw(g, "Yahu", tx, y + 13.5f, Theme.alpha(0xFFFFFFFF, alpha));
+		Caps.LABEL.draw(g, "Client", tx + .5f, y + 33, Theme.alpha(Theme.ACCENT_HI, alpha));
+		float line = tx + Caps.LABEL.width("Client") + 7;
+		Draw.round(g, line, y + 32, Math.max(0, columnX + columnW - line), 2, 0, Theme.alpha(Theme.ACCENT, alpha));
+		if (Winter.christmas()) {
+			Winter.lights(g, LOGO_KEY, 0, 0, g.guiWidth(), alpha);
+		}
 	}
 
 	private static final Object LOGO_KEY = new Object();
 
-	/** One column entry: a slim glass button, its label in spaced capitals; the edge brightens under the mouse. */
+	/** One menu entry: a steel button with its label in heavy capitals. */
 	public static void drawEntry(GuiGraphicsExtractor g, AbstractWidget w, boolean active, boolean hot, boolean highlighted, float alpha) {
 		int x = w.getX(), y = w.getY(), wd = w.getWidth(), ht = w.getHeight();
 		boolean pressed = hot && active && Minecraft.getInstance().mouseHandler.isLeftPressed();
 		GlassFx.State s = GlassFx.begin(g, w, x, y, wd, ht, hot && active, pressed, 9);
 		float t = s.hover;
 		GlassFx.button(g, s, x, y, wd, ht, highlighted, QUIET.contains(w), alpha);
-		int color = active ? Theme.mix(QUIET.contains(w) ? 0xFFB9BDC7 : 0xFFDFE2E9, 0xFFF2F4F8, t) : 0x80DFE2E9;
-		// spaced capitals; the trailing dots of "Options..." go, they only crowd the label
-		var label = Theme.ui(w.getMessage().getString().replaceAll("(\\.\\.\\.|…)$", "").trim().toUpperCase(Locale.ROOT));
-		// as much spacing as fits (narrow buttons get tighter letters)
-		int letters = label.getString().codePointCount(0, label.getString().length());
-		float plain = Spaced.width(label, 0);
-		float spacing = letters > 1 ? Math.clamp((wd - 12 - plain) / (letters - 1), 0, 1.4f) : 0;
-		float sp = spacing;
-		// a label too long even without spacing (long translations) gets smaller, so it never sticks out of its button
-		float fit = Math.min(1, (wd - 10) / plain);
-		GlassFx.label(g, x + wd / 2f, y + ht / 2f, () -> {
-			g.pose().pushMatrix();
-			g.pose().translate(x + wd / 2f, y + ht / 2f);
-			g.pose().scale(fit, fit);
-			Spaced.draw(g, label, 0, -4, sp, Theme.alpha(color, alpha), true);
-			g.pose().popMatrix();
-		});
+		int color = active ? Theme.mix(QUIET.contains(w) ? 0xFFA3A8B4 : 0xFFE2E5EC, 0xFFFFFFFF, t) : 0x70DFE2E9;
+		// the trailing dots of "Options..." go, they only crowd the label
+		String label = w.getMessage().getString();
+		String text = label.endsWith("...") ? label.substring(0, label.length() - 3) : label.endsWith("…") ? label.substring(0, label.length() - 1) : label;
+		if (LEFT.contains(w)) {
+			// the main menu: words stand at the left and step in when the mouse comes
+			GlassFx.label(g, x + wd / 2f, y + ht / 2f, () -> Caps.LABEL.draw(g, text, x + 12 + 5 * t, y + ht / 2f, Theme.alpha(color, alpha)));
+		} else {
+			GlassFx.label(g, x + wd / 2f, y + ht / 2f, () -> Caps.LABEL.center(g, text, x + wd / 2f, y + ht / 2f, wd - 12, Theme.alpha(color, alpha)));
+		}
 		GlassFx.end();
 	}
 

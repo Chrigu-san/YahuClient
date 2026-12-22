@@ -40,6 +40,9 @@ public final class ClassicPanorama {
 	/** The last stacked picture we made, to tell it apart from Minecraft's own when the texture takes one. */
 	public static volatile Object ours;
 	private static long lastTry;
+	private static volatile long checkedAt;
+	private static volatile boolean available;
+	private static boolean reloading;
 
 	private ClassicPanorama() {
 	}
@@ -54,6 +57,15 @@ public final class ClassicPanorama {
 
 	/** True when all six black and white faces are there. */
 	public static boolean ready() {
+		long now = System.currentTimeMillis();
+		if (now - checkedAt >= 2000) {
+			available = facesPresent();
+			checkedAt = now;
+		}
+		return available;
+	}
+
+	private static boolean facesPresent() {
 		for (int i = 0; i < 6; i++) {
 			if (!Files.isRegularFile(face(i))) {
 				return false;
@@ -71,7 +83,13 @@ public final class ClassicPanorama {
 		Thread t = new Thread(() -> {
 			try {
 				fetch();
-				Minecraft.getInstance().execute(ClassicPanorama::reload);
+				available = true;
+				checkedAt = System.currentTimeMillis();
+				Minecraft.getInstance().execute(() -> {
+					if (Look.on() && net.yahuclient.mod.YahuMod.config().menu.classicPanorama) {
+						reload();
+					}
+				});
 			} catch (Exception e) {
 				LogUtils.getLogger().warn("Yahu: could not get the {} panorama: {}", VERSION, e.toString());
 			}
@@ -85,25 +103,44 @@ public final class ClassicPanorama {
 	 * before the download was done), load it again now.
 	 */
 	public static void showWhenReady(boolean wanted) {
+		if (wanted == shown || reloading) {
+			return;
+		}
 		long now = System.currentTimeMillis();
 		if (now - lastTry < 2000) {
 			return;  // a reload may still be under way: give it time
 		}
-		if ((wanted && !shown && ready()) || (!wanted && shown)) {
-			lastTry = now;
+		lastTry = now;
+		if (!wanted || ready()) {
 			reload();
 		}
 	}
 	/** Makes the title panorama load again (picks up our faces, see CubeMapTextureMixin). */
 	public static void reload() {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.getTextureManager().getTexture(PANORAMA) instanceof ReloadableTexture texture) {
-			try {
-				texture.apply(texture.loadContents(mc.getResourceManager()));
-			} catch (IOException e) {
-				LogUtils.getLogger().warn("Yahu: could not reload the panorama: {}", e.toString());
-			}
+		if (reloading || !(mc.getTextureManager().getTexture(PANORAMA) instanceof ReloadableTexture texture)) {
+			return;
 		}
+		var resources = mc.getResourceManager();
+		reloading = true;
+		// Resource reloads use the same split. Only applying the decoded image needs the client thread.
+		java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+			try {
+				return texture.loadContents(resources);
+			} catch (IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
+		}).whenCompleteAsync((contents, error) -> {
+			reloading = false;
+			if (error != null) {
+				LogUtils.getLogger().warn("Yahu: could not reload the panorama: {}", error.toString());
+			} else if (resources != mc.getResourceManager() || texture != mc.getTextureManager().getTexture(PANORAMA)
+					|| (contents.image() == ours) != (Look.on() && net.yahuclient.mod.YahuMod.config().menu.classicPanorama)) {
+				contents.close();
+			} else {
+				texture.apply(contents);
+			}
+		}, mc);
 	}
 
 	private static void fetch() throws Exception {

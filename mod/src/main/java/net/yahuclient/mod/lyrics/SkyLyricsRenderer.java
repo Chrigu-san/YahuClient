@@ -1,89 +1,88 @@
 package net.yahuclient.mod.lyrics;
 
-import net.minecraft.client.Camera;
+import org.joml.Matrix3x2f;
+
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.yahuclient.mod.config.YahuConfig;
 
-/**
- * The lyrics on the screen ("follow view"): always in view, high up, moving a little with looking up and down. Also draws
- * the preview in the Yahu menu.
- */
+/** Follow view and menu use the same layout, word cache and shader as the sky. */
 public final class SkyLyricsRenderer {
+	private static final LyricsPainter HUD = new LyricsPainter(), PREVIEW = new LyricsPainter();
+
 	private SkyLyricsRenderer() {
 	}
 
-	/** The degrees above the horizon the lyrics hang at, for the height setting (0 to 1). */
 	static float elevation(float height) {
-		return 4 + Math.max(0, Math.min(1, height)) * 26;
+		return 32 * Math.clamp(height, 0, 1);
 	}
 
-	/** Screen y of a point this many degrees above the horizon, for a camera pitched down by pitch degrees. */
 	static float screenY(float elevationDeg, float pitchDeg, float verticalFovDeg, int screenHeight) {
-		double angle = Math.toRadians(elevationDeg + pitchDeg);
-		double half = Math.toRadians(verticalFovDeg / 2);
-		if (angle >= Math.PI / 2 - 0.01) {
-			return -1000;
-		}
-		return (float) (screenHeight / 2.0 - Math.tan(angle) / Math.tan(half) * screenHeight / 2.0);
+		double angle = Math.toRadians(Math.clamp(elevationDeg + pitchDeg, -89, 89));
+		return (float) (screenHeight * 0.5 * (1 - Math.tan(angle) / Math.tan(Math.toRadians(verticalFovDeg / 2))));
 	}
 
-	/** The lyrics on the screen, where the camera puts them. */
+	public static void reset() {
+		HUD.reset();
+	}
+
 	public static void draw(GuiGraphicsExtractor g, Font font, YahuConfig.Lyrics config, LyricsPainter.Frame frame) {
-		Minecraft mc = Minecraft.getInstance();
-		Camera camera = mc.gameRenderer.mainCamera();
+		if (frame == null && HUD.idle()) {
+			return;
+		}
+		var camera = Minecraft.getInstance().gameRenderer.mainCamera();
 		int h = g.guiHeight();
 		float y = camera.isInitialized() ? screenY(elevation(config.height), camera.xRot(), camera.getFov(), h) : h * 0.25f;
-		y = Math.max(40, Math.min(h * 0.42f, y));
-		drawAt(g, font, config, frame, g.guiWidth() / 2f, y, 2.0f * Math.max(0.5f, Math.min(2.5f, config.scale)), g.guiWidth());
+		y = Math.clamp(y, h * 0.22f, h * 0.42f);
+		draw(HUD, g, config, frame, g.guiWidth() / 2f, y, 2 * Math.clamp(config.scale, 0.5f, 2.5f), g.guiWidth(), 2 * y - 10);
 	}
 
-	/** The lyrics centered on (cx, cy), scaled, wrapping within their share of the given width; the menu preview uses this too. */
-	public static void drawAt(GuiGraphicsExtractor g, Font font, YahuConfig.Lyrics config, LyricsPainter.Frame frame, float cx, float cy, float scale,
-			float availableWidth) {
+	public static void drawAt(GuiGraphicsExtractor g, Font font, YahuConfig.Lyrics config, LyricsPainter.Frame frame, float cx, float cy,
+			float scale, float availableWidth) {
+		draw(PREVIEW, g, config, frame, cx, cy, scale, availableWidth, 58);
+	}
+
+	private static void draw(LyricsPainter painter, GuiGraphicsExtractor g, YahuConfig.Lyrics c, LyricsPainter.Frame frame, float cx,
+			float cy, float scale, float width, float height) {
 		g.pose().pushMatrix();
-		g.pose().translate(cx, cy);
-		g.pose().scale(scale, scale);
-		LyricsPainter.screenScale = (float) (scale * net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale());
-		LyricsPainter.paint(new HudSink(g, font), font, config, frame, availableWidth * Math.max(20, Math.min(100, config.maxWidth)) / 100f / scale);
+		g.pose().translate(cx, cy).scale(scale);
+		painter.paint((word, x, y, size, rotation, sung, upcoming, progress, rim, outline, alpha) -> {
+			var pose = new Matrix3x2f(g.pose()).translate(x, y).rotate((float) Math.toRadians(rotation))
+					.scale(size * word.w, size * word.h).translate(-0.5f, -0.5f);
+			var scissor = g.scissorStack.peek();
+			var bounds = new ScreenRectangle(0, 0, 1, 1).transformMaxBounds(pose);
+			if (scissor != null) {
+				bounds = scissor.intersection(bounds);
+			}
+			if (bounds != null) {
+				g.guiRenderState.addGuiElement(new Quad(word.setup, pose, scissor, bounds, LyricPipeline.color(sung, alpha), upcoming,
+						rim, LyricPipeline.sweep(word, progress), outline));
+			}
+		}, c, frame, width * Math.clamp(c.maxWidth, 20, 100) / (100 * scale), height / scale);
 		g.pose().popMatrix();
 	}
 
-	/** Text on the screen: outline copies around, then the text itself. */
-	static final class HudSink implements LyricsPainter.Sink {
-		private final GuiGraphicsExtractor g;
-		private final Font font;
-
-		HudSink(GuiGraphicsExtractor g, Font font) {
-			this.g = g;
-			this.font = font;
+	private record Quad(TextureSetup textureSetup, Matrix3x2f pose, ScreenRectangle scissorArea, ScreenRectangle bounds,
+			int color, int upcoming, int rim, float sweep, float outline) implements GuiElementRenderState {
+		@Override
+		public RenderPipeline pipeline() {
+			return LyricPipeline.PIPELINE;
 		}
 
 		@Override
-		public void text(Component text, float cx, float cy, float scale, float rotation, int color, int outlineColor, float outlineWidth) {
-			if ((color >>> 24) < 4) {
-				return;
+		public void buildVertices(VertexConsumer out) {
+			for (int i = 0; i < 4; i++) {
+				float u = i >= 2 ? 1 : 0, v = i == 1 || i == 2 ? 1 : 0;
+				out.addVertexWith2DPose(pose, u, v);
+				LyricPipeline.attributes(out, u, v, color, upcoming, rim, sweep, outline);
 			}
-			int w = font.width(text);
-			g.pose().pushMatrix();
-			g.pose().translate(cx, cy);
-			if (rotation != 0) {
-				g.pose().rotate((float) Math.toRadians(rotation));
-			}
-			g.pose().scale(scale, scale);
-			int x = -w / 2, y = -font.lineHeight / 2;
-			// the outline: copies around a circle, offset by fractions of a pixel (the pose takes any offset)
-			float[] ring = OutlineRing.offsets(outlineWidth);
-			for (int i = 0; i < ring.length; i += 2) {
-				g.pose().pushMatrix();
-				g.pose().translate(ring[i], ring[i + 1]);
-				g.text(font, text, x, y, outlineColor, false);
-				g.pose().popMatrix();
-			}
-			g.text(font, text, x, y, color, false);
-			g.pose().popMatrix();
 		}
 	}
 }

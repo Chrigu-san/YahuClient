@@ -84,4 +84,5 @@ class LauncherPage : public QWidget, public BasePage {
    private:
     Ui::LauncherPage* ui;
     QComboBox* m_palette = nullptr;
+    QComboBox* m_winter = nullptr;
 };

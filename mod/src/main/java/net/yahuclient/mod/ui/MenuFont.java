@@ -13,30 +13,56 @@ import net.yahuclient.mod.mixin.StyleAccessor;
  */
 public final class MenuFont {
 	private static int depth;
+	private static Thread owner;
 	private static boolean shadow;
+	private static int paused;
+	private static FontDescription regular, bold;
+	private static Style previous, mapped;
 
 	private MenuFont() {
 	}
 
 	public static boolean active() {
-		return depth > 0;
+		return depth > 0 && paused == 0 && Thread.currentThread() == owner;
 	}
 
 	public static void begin() {
-		depth++;
+		if (depth++ == 0) {
+			owner = Thread.currentThread();
+			regular = Theme.uiFont();
+			bold = Theme.uiBoldFont();
+			previous = null;
+		}
 	}
 
 	public static void end() {
 		depth = Math.max(0, depth - 1);
+		if (depth == 0) {
+			previous = mapped = null;
+		}
+	}
+
+	/** Minecraft's own font until {@link #resume()}, also inside a menu: stack numbers. */
+	public static void pause() {
+		if (depth > 0) {
+			paused++;
+		}
+	}
+
+	public static void resume() {
+		if (paused > 0) {
+			paused--;
+		}
 	}
 
 	/** Draws text that keeps its shadow in a menu too (it is dropped otherwise, see GuiTextRenderStateMixin). */
 	public static void withShadow(Runnable draw) {
+		boolean before = shadow;
 		shadow = true;
 		try {
 			draw.run();
 		} finally {
-			shadow = false;
+			shadow = before;
 		}
 	}
 
@@ -44,13 +70,22 @@ public final class MenuFont {
 		return active() && !shadow;
 	}
 
-	/** The style with the UI font if it doesn't ask for a font of its own; bold text gets the real bold letters. */
+	/** The active faces, selected once per screen instead of on every glyph. */
+	public static FontDescription font(boolean strong) {
+		return strong ? bold : regular;
+	}
+
 	public static Style apply(Style style) {
+		if (style == previous) {
+			return mapped;
+		}
 		if (((StyleAccessor) (Object) style).yahu$font() != null) {
 			return style;
 		}
 		// headings Minecraft sets bold and underlined: bold is enough
-		return style.isBold() ? style.withFont(Theme.uiBoldFont()).withBold(false).withUnderlined(false) : style.withFont(Theme.uiFont());
+		previous = style;
+		mapped = style.isBold() ? style.withFont(bold).withBold(false).withUnderlined(false) : style.withFont(regular);
+		return mapped;
 	}
 
 	/** The same text, with the UI font wherever it had no font of its own. */

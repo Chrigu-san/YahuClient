@@ -36,11 +36,11 @@ public final class Icons {
 	};
 
 	/**
-	 * The Yahu logo: a glass tile (a rounded square, faintly filled, its edge bright at the top left and violet at the
+	 * The Yahu logo: a steel tile (a square with two cut corners like every button, faintly filled, its edge bright at the top left and violet at the
 	 * bottom right), a Y of three round strokes light at the top and lilac at the foot, a violet dot where they meet.
 	 */
 	public static final Tex.Shape LOGO_A = (x, y, px) -> {
-		double box = roundBox(x, y, .84, .84, .52);
+		double box = Math.max(Math.max(Math.abs(x), Math.abs(y)) - .84, (Math.abs(x + y) - 1.26) / Math.sqrt(2));
 		double tile = Tex.cover(box, px);
 		double rim = Tex.cover(Math.abs(box + .025) - .03, px);
 		double armL = segment(x, y, -.38, -.44, 0, .02), armR = segment(x, y, .38, -.44, 0, .02), stem = segment(x, y, 0, .02, 0, .48);
@@ -99,12 +99,6 @@ public final class Icons {
 	}
 
 	// --- signed distances (negative inside) ---
-
-	/** A rounded box of half size (hx, hy) with corner radius r. */
-	private static double roundBox(double x, double y, double hx, double hy, double r) {
-		double qx = Math.abs(x) - hx + r, qy = Math.abs(y) - hy + r;
-		return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
-	}
 
 	private static int mixRgb(int a, int b, double t) {
 		int r = (int) Math.round(((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t);

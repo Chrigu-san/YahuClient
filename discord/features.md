@@ -23,14 +23,15 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
 - Mit der eigenen Adresse auch selbst auf den eigenen Server joinen
 
 **Im Spiel** (Fabric 26.3)
-- Dunkles, modernes Design für alle Menüs, Yahu Menü mit **Rechts Shift** und unseren Mods
+- Dunkler Stahl Look für alle Menüs, Yahu Menü mit **Rechts Shift** und unseren Mods
+- Im Winter: Schnee und Lichterketten
 - **Crosshair:** pixelgenau, Punkt, Kreis, Arme frei kombinierbar, für PvP
-- **Lyrics:** Karaoke am Himmel, Zeile, Wort für Wort oder Kinetic
+- **Lyrics:** Karaoke am Himmel
 - **Skybox:** Schwarzes Loch, echter Tag, Polarlicht und eigene Bilder
 
 **Design**
 - Alles in einem Fenster, Dialoge öffnen sich als Overlay
-- Fluid Glass: schwebende Glas Flächen über einem dunklen Hintergrund mit violettem Schimmer, scharf auch auf 4K. Umschaltbar auf Black
+- Fluid Glass: schwebendes Glas auf dunklem Hintergrund, scharf auch auf 4K. Umschaltbar auf Black
 - Eigene Titelleiste, neue Instanz auf einer Seite
 
 ---- neue Nachricht ----
@@ -151,9 +152,13 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
 - Schöneres Design: mehr Glas, neuer Play Knopf, neue Icons, grössere Karten mit Play Knopf
 - Bibliothek mit Suche (Strg+F) und Sortierung
 - **Tastenbelegung im Spiel:** Suchleiste (Aktion, Mod oder Taste) und der Schalter **Nur doppelt belegte**, der alle Tasten mit mehreren Aktionen zeigt
-- Neue, saubere Schrift im Spiel, auch bei den Stack Zahlen im Inventar
+- Neue, saubere Schrift im Spiel. Stack Zahlen bleiben in der normalen Minecraft Schrift
 - Glas Look jetzt für **alle** Inventare: Ofen, Amboss, Zaubertisch, Braustand, Händler, Leuchtfeuer, Rezeptbuch und mehr. Dazu Freunde, Fortschritte und Popups
 - Tasten Widget sitzt jetzt über dem Chat statt mittendrin
+- **Yahu Menü komplett neu:** ganzer Bildschirm, links alle Mods mit Schalter, rechts Einstellungen und Vorschau. Kantiger Stahl Look, auch bei allen anderen Menüs und den HUD Widgets
+- **Winter:** Schnee auf den Knöpfen, Eiszapfen und Lichterketten, auch im Launcher schneit es
+- **Lyrics:** gestochen scharfer Text mit sauberer Umrandung, verschwindet hinter Bergen und am Horizont
+- **Weniger Last:** der Launcher ruht, während du spielst, und Regen und HUD rechnen viel sparsamer
 
 ## 🔜 Bald
 - Mehr Lunar-Features (Minimap, Waypoints, Chat Mods und mehr)

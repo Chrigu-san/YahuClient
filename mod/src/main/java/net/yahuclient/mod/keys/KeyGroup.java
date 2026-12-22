@@ -8,7 +8,8 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.options.controls.KeyBindsList;
 import net.minecraft.network.chat.Component;
-import net.yahuclient.mod.ui.Glass;
+import net.yahuclient.mod.ui.Steel;
+import net.yahuclient.mod.ui.SteelPaint;
 import net.yahuclient.mod.ui.Theme;
 
 /** The heading over the hotkeys that share one key: the key as a key cap, and how many actions are on it. */
@@ -31,7 +32,7 @@ public final class KeyGroup extends KeyBindsList.Entry {
 		var font = Minecraft.getInstance().font;
 		var cap = Theme.bold(key);
 		int w = Math.max(16, font.width(cap) + 10), x = getContentX(), y = getContentBottom() - 15;
-		Glass.pane(g, x, y, w, 14, 3, 0x3CFFFFFF, 0x60FFFFFF, 1f);
+		Steel.box(g, SteelPaint.Kind.KEY_HOT, x, y, w, 14);
 		g.text(font, cap, Math.round(x + (w - font.width(cap)) / 2f), y + 3, Theme.TEXT, false);
 		g.text(font, Component.translatable("yahu.keys.actions", count), x + w + 6, y + 3, Theme.MUTED, false);
 	}

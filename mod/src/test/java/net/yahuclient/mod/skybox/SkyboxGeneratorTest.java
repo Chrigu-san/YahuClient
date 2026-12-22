@@ -9,6 +9,22 @@ import net.yahuclient.mod.config.SkyPreset;
 
 class SkyboxGeneratorTest {
 	@Test
+	void obsoleteSkiesStopAtRowBoundaries() {
+		int[] sampled = {0};
+		org.junit.jupiter.api.Assertions.assertThrows(java.util.concurrent.CancellationException.class,
+				() -> SkyboxGenerator.generate((x, y, z) -> sampled[0]++, 16, () -> sampled[0] > 0));
+		assertEquals(16 + 2 * SkyboxGenerator.PAD, sampled[0]);
+	}
+
+	@Test
+	void pictureSamplingWrapsOnlyPanoramas() {
+		int[] pixels = {0xFF0000, 0x0000FF, 0x00FF00, 0xFFFFFF};
+		assertEquals(0x800080, SkyboxGenerator.bilinear(pixels, 2, 2, 0, 0, true));
+		assertEquals(0xFF0000, SkyboxGenerator.bilinear(pixels, 2, 2, 0, 0, false));
+		assertEquals(0x808080, SkyboxGenerator.bilinear(pixels, 2, 2, 1, 1, false));
+	}
+
+	@Test
 	void facesAreRightHanded() {
 		// right x up must point back along the normal from inside the cube... or at least be a proper frame
 		for (double[][] f : SkyboxGenerator.FACES) {

@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
 
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -47,9 +50,14 @@ public final class Skybox {
 	private static final int FACE = 1024;
 	private static final long START = System.nanoTime();
 
-	private static String wantedKey = "";
+	private static final Executor PAINTER = Executors.newSingleThreadExecutor(
+			Thread.ofPlatform().daemon().priority(Thread.MIN_PRIORITY).name("Yahu sky").factory());
+	private static volatile String wantedKey = "";
+	private static String customFile, customKey, showing;
+	private static final Vector4f tint = new Vector4f();
+	private static final float[] fog = new float[3];
 	private static String readyKey = "";
-	private static CompletableFuture<SkyboxGenerator.Atlas> painting;
+	private static CompletableFuture<Painted> painting;
 	private static String paintingKey = "";
 	private static GpuBuffer cube;
 	private static String problem = "";
@@ -61,8 +69,25 @@ public final class Skybox {
 		return FabricLoader.getInstance().getConfigDir().resolve("yahu").resolve("skyboxes");
 	}
 
-	/** The pictures in the skybox folder, by file name. */
+	private static List<String> pictures = List.of();
+	private static CompletableFuture<List<String>> listing;
+	private static long nextListing;
+
+	/** The picture selector asks on every frame. Keep the last list while the folder refreshes. */
 	public static List<String> customFiles() {
+		long now = System.nanoTime();
+		if (listing != null && listing.isDone()) {
+			pictures = listing.getNow(pictures);
+			listing = null;
+			nextListing = now + 1_000_000_000L;
+		}
+		if (listing == null && (nextListing == 0 || now - nextListing >= 0)) {
+			listing = CompletableFuture.supplyAsync(Skybox::listPictures).exceptionally(error -> List.of());
+		}
+		return pictures;
+	}
+
+	private static List<String> listPictures() {
 		List<String> files = new ArrayList<>();
 		try {
 			Files.createDirectories(folder());
@@ -75,7 +100,7 @@ public final class Skybox {
 			// no folder, no files
 		}
 		files.sort(String.CASE_INSENSITIVE_ORDER);
-		return files;
+		return List.copyOf(files);
 	}
 
 	/** What the menu says about the sky, e.g. that a picture couldn't be read. */
@@ -86,7 +111,7 @@ public final class Skybox {
 		if (!problem.isEmpty()) {
 			return problem;
 		}
-		return readyKey.equals(key(config)) ? "Showing: " + label(config) : "Painting the sky...";
+		return readyKey.equals(key(config)) ? showing : "Painting the sky...";
 	}
 
 	private static String label(YahuConfig.Skybox config) {
@@ -94,34 +119,68 @@ public final class Skybox {
 	}
 
 	private static String key(YahuConfig.Skybox config) {
-		return config.preset == SkyPreset.CUSTOM ? "custom:" + config.customFile : config.preset.name();
+		if (config.preset != SkyPreset.CUSTOM) {
+			return config.preset.name();
+		}
+		if (customKey == null || !java.util.Objects.equals(customFile, config.customFile)) {
+			customFile = config.customFile;
+			customKey = "custom:" + customFile;
+		}
+		return customKey;
 	}
 
 	/** Starts painting the wanted sky if it isn't there yet; called every tick. */
 	public static void update(YahuConfig.Skybox config) {
-		if (!config.enabled) {
+		if (!config.enabled && wantedKey.isEmpty()) {
 			return;
 		}
-		wantedKey = key(config);
-		if (wantedKey.equals(readyKey) || wantedKey.equals(paintingKey)) {
-			if (painting != null && painting.isDone() && paintingKey.equals(wantedKey)) {
-				upload();
+		String key = config.enabled ? key(config) : "";
+		if (!key.equals(wantedKey)) {
+			wantedKey = key;
+			if (painting != null) {
+				painting.thenAccept(result -> result.image.close());
+				painting = null;
+			}
+			problem = "";
+			paintingKey = "";
+		}
+		if (!config.enabled || key.equals(readyKey)) {
+			return;
+		}
+		if (key.equals(paintingKey)) {
+			if (painting != null && painting.isDone()) {
+				upload(config);
 			}
 			return;
 		}
-		paintingKey = wantedKey;
-		problem = "";
+		paintingKey = key;
 		SkyPreset preset = config.preset;
 		String file = config.customFile;
 		painting = CompletableFuture.supplyAsync(() -> {
-			if (preset != SkyPreset.CUSTOM) {
-				return SkyboxGenerator.generate(SkyboxGenerator.preset(preset), FACE);
+			BooleanSupplier cancelled = () -> !key.equals(wantedKey);
+			if (cancelled.getAsBoolean()) {
+				throw new java.util.concurrent.CancellationException();
 			}
-			return fromPicture(file);
-		});
+			var atlas = preset == SkyPreset.CUSTOM ? fromPicture(file, cancelled)
+					: SkyboxGenerator.generate(SkyboxGenerator.preset(preset), FACE, cancelled);
+			return new Painted(atlas, image(atlas.width(), atlas.height(), atlas.pixels()), horizonColor(atlas));
+		}, PAINTER);
 	}
 
-	private static SkyboxGenerator.Atlas fromPicture(String file) {
+	private record Painted(SkyboxGenerator.Atlas atlas, NativeImage image, float[] horizon) {
+	}
+
+	private static NativeImage image(int w, int h, int[] pixels) {
+		NativeImage result = new NativeImage(w, h, false);
+		for (int y = 0; y < h; y++) {
+			for (int x = 0; x < w; x++) {
+				result.setPixel(x, y, pixels[y * w + x]);
+			}
+		}
+		return result;
+	}
+
+	private static SkyboxGenerator.Atlas fromPicture(String file, BooleanSupplier cancelled) {
 		if (file == null || file.isBlank()) {
 			throw new IllegalStateException("Pick a picture first: put one into the skybox folder.");
 		}
@@ -134,40 +193,34 @@ public final class Skybox {
 				}
 			}
 			SkyboxGenerator.Sky sky = Math.abs(w * 3 - h * 4) <= 4 ? SkyboxGenerator.cross(argb, w, h) : SkyboxGenerator.equirect(argb, w, h);
-			int face = Math.max(256, Math.min(1024, Math.abs(w * 3 - h * 4) <= 4 ? w / 4 : w / 4));
-			return SkyboxGenerator.generate(sky, face);
+			int face = Math.max(256, Math.min(1024, w / 4));
+			return SkyboxGenerator.generate(sky, face, cancelled);
 		} catch (IOException e) {
 			throw new IllegalStateException("Couldn't read " + file + ". Use a PNG panorama (twice as wide as high).");
 		}
 	}
 
 	// on the render thread: the painted sky becomes the texture and the cube is built to match it
-	private static void upload() {
-		SkyboxGenerator.Atlas atlas;
+	private static void upload(YahuConfig.Skybox config) {
+		Painted result;
 		try {
-			atlas = painting.join();
+			result = painting.join();
 		} catch (RuntimeException e) {
 			Throwable cause = e.getCause() != null ? e.getCause() : e;
 			problem = cause.getMessage() != null ? cause.getMessage() : "The sky couldn't be painted.";
-			readyKey = paintingKey;
 			painting = null;
 			return;
 		}
 		painting = null;
-		NativeImage image = new NativeImage(atlas.width(), atlas.height(), false);
-		for (int y = 0; y < atlas.height(); y++) {
-			for (int x = 0; x < atlas.width(); x++) {
-				image.setPixel(x, y, atlas.pixels()[y * atlas.width() + x]);
-			}
-		}
 		var textures = Minecraft.getInstance().getTextureManager();
 		textures.release(TEXTURE);
-		textures.register(TEXTURE, new Tex.Smooth("yahu skybox", image, false));
+		textures.register(TEXTURE, new Tex.Smooth("yahu skybox", result.image, false));
 		if (cube != null) {
 			cube.close();
 		}
-		cube = buildCube(atlas);
-		horizon = horizonColor(atlas);
+		cube = buildCube(result.atlas);
+		horizon = result.horizon;
+		showing = "Showing: " + label(config);
 		readyKey = paintingKey;
 	}
 
@@ -207,7 +260,10 @@ public final class Skybox {
 			return null;
 		}
 		float k = shownBrightness;
-		return new float[] {h[0] * k, h[1] * k, h[2] * k};
+		fog[0] = h[0] * k;
+		fog[1] = h[1] * k;
+		fog[2] = h[2] * k;
+		return fog;
 	}
 
 	/** The cube: six faces, each mapped to its cell in the atlas (inside the border), drawn from both sides. */
@@ -244,13 +300,22 @@ public final class Skybox {
 	private static final int PREVIEW_W = 320, PREVIEW_H = 80;
 	private static String previewKey = "";
 	private static String previewWanted = "";
-	private static CompletableFuture<int[]> previewPainting;
+	private static CompletableFuture<NativeImage> previewPainting;
 
 	/** Draws the chosen sky as a strip around the horizon (all the way round, from a little below to high up). */
 	public static void drawPreview(net.minecraft.client.gui.GuiGraphicsExtractor g, YahuConfig.Skybox config, int x, int y, int w, int h) {
+		if (w <= 0 || h <= 0 || y + h <= 0 || y >= g.guiHeight()) {
+			return;
+		}
 		String key = key(config);
 		if (!key.equals(previewWanted)) {
+			if (previewPainting != null) {
+				previewPainting.thenAccept(NativeImage::close);
+				previewPainting = null;
+			}
 			previewWanted = key;
+		}
+		if (previewPainting == null && !key.equals(previewKey)) {
 			SkyPreset preset = config.preset;
 			String file = config.customFile;
 			previewPainting = CompletableFuture.supplyAsync(() -> {
@@ -264,24 +329,19 @@ public final class Skybox {
 						px[j * PREVIEW_W + i] = 0xFF000000 | sky.color(cx, cy, cz);
 					}
 				}
-				return px;
+				return image(PREVIEW_W, PREVIEW_H, px);
 			});
 		}
 		if (previewPainting != null && previewPainting.isDone() && !previewKey.equals(previewWanted)) {
 			try {
-				int[] px = previewPainting.join();
-				NativeImage image = new NativeImage(PREVIEW_W, PREVIEW_H, false);
-				for (int j = 0; j < PREVIEW_H; j++) {
-					for (int i = 0; i < PREVIEW_W; i++) {
-						image.setPixel(i, j, px[j * PREVIEW_W + i]);
-					}
-				}
+				NativeImage image = previewPainting.join();
 				var textures = Minecraft.getInstance().getTextureManager();
 				textures.release(PREVIEW);
-				textures.register(PREVIEW, new Tex.Smooth("yahu sky preview", image, false));
+				textures.register(PREVIEW, new Tex.Smooth("yahu sky preview", image, true));
 			} catch (RuntimeException e) {
 				// a picture that can't be read: no preview
 			}
+			previewPainting = null;
 			previewKey = previewWanted;
 		}
 		if (previewKey.equals(key)) {
@@ -326,10 +386,10 @@ public final class Skybox {
 		if (!config.enabled || cube == null || !readyKey.equals(wantedKey) || !problem.isEmpty()) {
 			return false;
 		}
-		if (config.overworldOnly) {
-			return state.skybox == DimensionType.Skybox.OVERWORLD;
-		}
-		return state.skybox != DimensionType.Skybox.NONE;
+		// asked of the dimension itself: sky mods change what the render state says
+		var level = Minecraft.getInstance().level;
+		var sky = level == null ? state.skybox : level.dimensionType().skybox();
+		return config.overworldOnly ? sky == DimensionType.Skybox.OVERWORLD : sky != DimensionType.Skybox.NONE;
 	}
 
 	public static void render(YahuConfig.Skybox config, SkyRenderState state, RenderTarget target) {
@@ -343,7 +403,7 @@ public final class Skybox {
 		shownBrightness = brightness;
 		double minutes = (System.nanoTime() - START) / 60e9;
 		Matrix4f view = RenderSystem.getModelViewMatrixCopy().rotateY((float) Math.toRadians(minutes * config.rotationSpeed));
-		var transforms = RenderSystem.getDynamicUniforms().writeTransform(view, new Vector4f(brightness, brightness, brightness, 1f));
+		var transforms = RenderSystem.getDynamicUniforms().writeTransform(view, tint.set(brightness, brightness, brightness, 1f));
 		var indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
 		var indexBuffer = indices.getBuffer(72);
 		try (RenderPass pass = RenderSystem.getDevice()

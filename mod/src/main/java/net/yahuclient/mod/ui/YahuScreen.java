@@ -3,46 +3,56 @@ package net.yahuclient.mod.ui;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.yahuclient.mod.winter.Winter;
 
 /**
- * The Yahu menu, laid out like the big PvP clients: first every mod as a card in a grid (its icon, name, what it does, and
- * a bar along the bottom that switches it on and off); a click on a card opens that mod's settings, with an arrow (or Esc)
- * back to the grid. Both sit in one floating glass panel over the blurred background.
- *
- * Movement is short and quiet: the panel settles in, cards brighten under the mouse, the two views crossfade.
+ * The Yahu menu, a console over the whole screen: a black steel rail on the left with every mod and its switch, and the
+ * chosen mod on the stage beside it, with a big heading, its settings, and its preview standing still next to them while
+ * the settings scroll. Nothing to open and nothing to go back from: one click on the rail changes the stage.
  */
 public class YahuScreen extends Screen {
-	private static final int MAX_PANEL_W = 440;
-	private static final float RADIUS = 2.5f;
-	private static final Object PANEL_KEY = new Object();
-	private static final int CARD_MIN_W = 104;
-	private static final int CARD_H = 66;
-	private static final int CARD_H_SHORT = 48;  // without the line that says what the mod does
-	private static final int GAP = 8;
-	private static final int PREVIEW_H = 70;
-	private static final int HEADER = 40;
+	private static final int RAIL_W = 138;
+	private static final int RAIL_TOP = 54;
+	private static final int FOOT_H = 34;
+	private static final int MARGIN = 22;
+	private static final int MAX_CONTENT_W = 660;
+	private static final int PREVIEW_MIN_W = 190;
+	private static final int TITLE_Y = 34;       // the middle of the heading
+	private static final int BIG_SWITCH_W = 44, BIG_SWITCH_H = 20;
+	private static final Object RAIL_KEY = new Object();
+
+	/** The mod last looked at: the menu opens there again. */
+	private static int last;
 
 	private final Screen parent;
 	private final List<ModEntry> mods;
 	private final Runnable save;
 	private final boolean inWorld;
+	/** Every mod's settings in groups, a group's title first (if it has one). */
+	private final List<List<List<Control>>> groups = new ArrayList<>();
 
-	private int selected = -1;       // -1: the grid; otherwise the mod whose settings are open
+	private int selected;
 	private Control active;
 	private long lastFrame = System.nanoTime();
 	private float open;              // 0 -> 1 when the menu appears
-	private float page = 1;          // 0 -> 1 when the view changes
-	private final float[] cardHover;
-	private final float[] cardOn;
-	private float backHover;
-	private float closeHover;
+	private float page = 1;          // 0 -> 1 when another mod is chosen
+	private float marker = -1;       // the row the violet marker is on, sliding
+	private final float[] rowHover;
+	private final float[] rowOn;
+	private float switchHover, doneHover;
 	private float scroll, scrollTarget;
 	private int contentHeight;
+
+	private List<FormattedCharSequence> about = List.of();
+	private int aboutFor = -1, aboutW;
 
 	public YahuScreen(Screen parent, List<ModEntry> mods, Runnable save, boolean inWorld) {
 		super(Component.literal("Yahu Client"));
@@ -50,333 +60,328 @@ public class YahuScreen extends Screen {
 		this.mods = mods;
 		this.save = save;
 		this.inWorld = inWorld;
-		this.cardHover = new float[mods.size()];
-		this.cardOn = new float[mods.size()];
+		this.rowHover = new float[mods.size()];
+		this.rowOn = new float[mods.size()];
 		for (int i = 0; i < mods.size(); i++) {
-			cardOn[i] = mods.get(i).enabled() == null || mods.get(i).enabled().get() ? 1 : 0;
+			rowOn[i] = on(i) ? 1 : 0;
+			List<List<Control>> all = new ArrayList<>();
+			for (Control c : mods.get(i).controls()) {
+				if (c.isSection() || all.isEmpty()) {
+					all.add(new ArrayList<>());
+				}
+				all.get(all.size() - 1).add(c);
+			}
+			groups.add(all);
 		}
+		selected = Math.max(0, Math.min(mods.size() - 1, last));
 	}
 
-	/** Opens this mod's settings, as a click on its card would; -1 goes back to the grid. */
+	private boolean on(int i) {
+		var enabled = mods.get(i).enabled();
+		return enabled == null || enabled.get();
+	}
+
+	private boolean switchable(int i) {
+		return mods.get(i).enabled() != null;
+	}
+
+	private void toggle(int i) {
+		mods.get(i).setEnabled().accept(!on(i));
+		save.run();
+	}
+
+	/** Shows this mod on the stage, as a click on its row would. */
 	public void select(int index) {
-		int i = index < 0 ? -1 : Math.min(mods.size() - 1, index);
+		int i = Math.max(0, Math.min(mods.size() - 1, index));
 		if (i != selected) {
-			selected = i;
+			selected = last = i;
 			page = 0;
 			scroll = scrollTarget = 0;
 		}
 	}
 
-	// --- geometry: one panel in the middle ---
+	// --- geometry ---
 
-	private int panelW() {
-		return Math.min(MAX_PANEL_W, width - 24);
+	private int rowH() {
+		return Math.max(17, Math.min(27, (height - RAIL_TOP - FOOT_H) / Math.max(1, mods.size())));
 	}
 
-	private int panelX() {
-		return (width - panelW()) / 2;
+	private int rowY(int i) {
+		return RAIL_TOP + i * rowH();
 	}
 
-	private int panelY() {
-		return (height - panelH()) / 2;
+	private int left() {
+		return RAIL_W + MARGIN;
 	}
 
-	// the grid's panel is as tall as its cards need (centered); a mod's settings use the full height
-	private int panelH() {
-		if (selected >= 0) {
-			return height - 24;
-		}
-		int rows = (mods.size() + columns() - 1) / columns();
-		return Math.min(height - 24, HEADER + 4 + rows * (cardH() + GAP) - GAP + 16);
+	private int contentW() {
+		return Math.min(MAX_CONTENT_W, width - RAIL_W - 2 * MARGIN);
 	}
 
-	private int closeX() {
-		return panelX() + panelW() - 16 - 10;
+	/** Whether the preview stands beside the settings; on narrow screens it scrolls with them. */
+	private boolean beside() {
+		return contentW() >= PREVIEW_MIN_W + 230 && mods.get(selected).preview() != null;
 	}
 
-	private int closeY() {
-		return panelY() + 13;
+	private int previewW() {
+		return beside() ? Math.max(PREVIEW_MIN_W, Math.round(contentW() * .4f)) : contentW();
 	}
 
-	private int innerX() {
-		return panelX() + 16;
+	private int previewH() {
+		return beside() ? Math.round(previewW() * .62f) : 74;
 	}
 
-	private int innerW() {
-		return panelW() - 32;
+	private int settingsW() {
+		return beside() ? contentW() - previewW() - 18 : contentW();
 	}
 
-	private int contentTop() {
-		return panelY() + HEADER;
+	private int bigSwitchX() {
+		return left() + contentW() - BIG_SWITCH_W;
 	}
 
-	private int contentBottom() {
-		return panelY() + panelH() - 8;
+	private int bigSwitchY() {
+		return TITLE_Y - BIG_SWITCH_H / 2;
 	}
 
-	private int columns() {
-		// as many columns as fit, but never more than there are mods
-		return Math.max(1, Math.min(mods.size(), (innerW() + GAP) / (CARD_MIN_W + GAP)));
+	private int top() {
+		return TITLE_Y + 22 + about.size() * 10 + (mods.get(selected).status() != null ? 12 : 0) + 8;
 	}
 
-	private int cardW() {
-		int cols = columns();
-		return (innerW() - GAP * (cols - 1)) / cols;
+	private int bottom() {
+		return height - 10;
 	}
 
-	/** Taglines only when every card has room for its own, so the cards stay alike. */
-	private boolean tags() {
-		int room = cardW() - 16;
-		return mods.stream().allMatch(m -> font.width(Theme.ui(m.tagline())) <= room);
+	private int doneY() {
+		return height - FOOT_H + 6;
 	}
 
-	private int cardH() {
-		return tags() ? CARD_H : CARD_H_SHORT;
-	}
-
-	private int cardX(int i) {
-		return innerX() + (i % columns()) * (cardW() + GAP);
-	}
-
-	private int cardY(int i) {
-		return contentTop() + 4 + (i / columns()) * (cardH() + GAP) - Math.round(scroll);
-	}
-
-	private static final int BACK = 20;
-
-	private int backX() {
-		return panelX() + 12;
-	}
-
-	private int backY() {
-		return panelY() + 11;
-	}
-
-	private int headerSwitchX() {
-		return panelX() + panelW() - 16 - 22;
-	}
-
-	// the background is Minecraft's own: the blurred game or panorama, with the Yahu tint (ScreenMixin)
+	// the background is Minecraft's own: the blurred game or panorama, with the Yahu tint and the snow (ScreenMixin)
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		long now = System.nanoTime();
 		float dt = Math.min(0.1f, (now - lastFrame) / 1e9f);
 		lastFrame = now;
-		open = Theme.approach(open, 1, dt, 12);
-		page = Theme.approach(page, 1, dt, 14);
-
+		open = Theme.approach(open, 1, dt, 13);
+		page = Theme.approach(page, 1, dt, 15);
 		super.extractRenderState(g, mouseX, mouseY, partialTick);
-
+		if (mods.isEmpty()) {
+			return;
+		}
 		float appear = Theme.easeOutCubic(open);
-		float settle = (1 - appear) * 10;
+		g.fill(0, 0, width, height, Theme.alpha(0x8A050609, appear));
+		stage(g, mouseX, mouseY, dt, appear);
 		g.pose().pushMatrix();
-		g.pose().translate(0, settle);
-		int my = Math.round(mouseY - settle);
-		// one calm panel of dark glass with rain on it, small corners (it doesn't lean: it is the whole menu)
-		GlassFx.State ps = GlassFx.begin(g, PANEL_KEY, panelX(), panelY(), panelW(), panelH(), false, false, 0);
-		ps.rainDensity(.25f);
-		GlassFx.panel(g, ps, panelX(), panelY(), panelW(), panelH(), RADIUS, appear);
-		GlassFx.end();
-		for (int i = 0; i < mods.size(); i++) {
-			cardOn[i] = Theme.approach(cardOn[i], mods.get(i).enabled() == null || mods.get(i).enabled().get() ? 1 : 0, dt, 16);
-		}
-		float fade = Theme.easeOutCubic(page) * appear;
-		if (selected < 0) {
-			extractGrid(g, mouseX, my, dt, appear, fade);
-		} else {
-			extractDetail(g, mods.get(selected), mouseX, my, dt, appear, fade);
-		}
+		g.pose().translate(-(1 - appear) * 40, 0);
+		rail(g, mouseX, mouseY, dt, appear);
 		g.pose().popMatrix();
+		// a little above the edge, so the bulbs stay clear of the headings
+		Winter.lights(g, this, 0, -5, width, appear);
 	}
 
-	// --- the grid ---
+	// --- the rail ---
 
-	private void extractGrid(GuiGraphicsExtractor g, int mouseX, int mouseY, float dt, float appear, float fade) {
-		// header: the word mark, the number of mods on the right
-		int hx = innerX(), hy = panelY() + 16;
-		var mark = Theme.display("YAHU");
-		g.text(font, mark, hx, hy, Theme.alpha(0xFFDCDFE6, appear), false);
-		Spaced.draw(g, Theme.ui("MODS"), hx + font.width(mark) + 6, hy, 1.2f, Theme.alpha(0xFFA898E6, appear), false);
-		// top right: a clean X to leave the menu, brighter under the mouse
-		boolean closeHot = inside(mouseX, mouseY, closeX() - 3, closeY() - 3, 16, 16);
-		closeHover = Theme.approach(closeHover, closeHot ? 1 : 0, dt, 18);
-		Icons.draw(g, "close", Icons.CLOSE, closeX(), closeY(), 10, Theme.alpha(Theme.mix(0xFF8A909C, 0xFFF2F4F8, closeHover), appear));
-		Draw.hairline(g, innerX(), innerX() + innerW(), panelY() + HEADER - 6, Theme.alpha(0x1CFFFFFF, appear));
+	private void rail(GuiGraphicsExtractor g, int mouseX, int mouseY, float dt, float a) {
+		g.fillGradient(0, 0, RAIL_W, height, Theme.alpha(0xF8101218, a), Theme.alpha(0xFC060709, a));
+		g.fill(RAIL_W, 0, RAIL_W + 1, height, Theme.alpha(0x30FFFFFF, a));
+		Icons.draw(g, "logo_a", Icons.LOGO_A, 13, 15, 24, Theme.alpha(0xFFFFFFFF, a));
+		Caps.MARK.draw(g, "Yahu", 44, 27, Theme.alpha(Theme.TEXT, a));
 
-		float rise = (1 - Theme.easeOutCubic(page)) * 6;
-		scroll = Theme.approach(scroll, scrollTarget, dt, 14);
-		int rows = (mods.size() + columns() - 1) / columns();
-		contentHeight = 4 + rows * (cardH() + GAP);
-		scrollTarget = Math.max(0, Math.min(scrollTarget, Math.max(0, contentHeight - (contentBottom() - contentTop()))));
-		g.enableScissor(panelX(), contentTop() - 2, panelX() + panelW(), contentBottom());
-		int cw = cardW();
-		boolean tags = tags();
-		boolean pressed = minecraft.mouseHandler.isLeftPressed();
+		int rh = rowH();
+		marker = marker < 0 ? selected : Theme.approach(marker, selected, dt, 20);
+		float my = RAIL_TOP + marker * rh;
+		Draw.round(g, 0, my, RAIL_W, rh, 0, Theme.alpha(0xFF1E1B33, a));
+		Draw.round(g, 0, my, 4, rh, 0, Theme.alpha(Theme.ACCENT, a));
 		for (int i = 0; i < mods.size(); i++) {
-			ModEntry mod = mods.get(i);
-			int x = cardX(i), y = Math.round(cardY(i) + rise);
-			boolean hot = inside(mouseX, mouseY, x, y, cw, cardH());
-			// a glass card like the main menu's buttons: it leans to the cursor and the rain runs down it
-			GlassFx.State s = GlassFx.begin(g, mod, x, y, cw, cardH(), hot, hot && pressed, 7);
-			GlassFx.button(g, s, x, y, cw, cardH(), false, false, fade, RADIUS);
-			float t = cardOn[i];
-			boolean barHot = inside(mouseX, mouseY, x + cw - 34, y + cardH() - 20, 30, 16);
-			int cx = x, cy = y;
-			GlassFx.label(g, x + cw / 2f, y + cardH() / 2f, () -> {
-				// the mod's sign in its color, its name, what it does
-				var icon = Theme.display(mod.icon());
-				g.text(font, icon, cx + 10, cy + 10, Theme.alpha(Theme.mix(0xFF6C7280, mod.color(), .35f + .65f * t), fade), false);
-				g.text(font, Theme.bold(mod.name()), cx + 24, cy + 10, Theme.alpha(0xFFE2E5EB, fade), false);
-				if (tags) {
-					g.text(font, Theme.ui(mod.tagline()), cx + 10, cy + 24, Theme.alpha(0xFF8F95A1, fade), false);
-				}
-				// along the bottom: on or off, and the switch
-				Draw.hairline(g, cx + 8, cx + cw - 8, cy + cardH() - 23, Theme.alpha(0x14FFFFFF, fade));
-				if (mod.enabled() == null) {
-					g.text(font, Theme.ui("Open"), cx + 10, cy + cardH() - 16, Theme.alpha(0xFF8F95A1, fade), false);
-					return;
-				}
-				Draw.circle(g, cx + 12, cy + cardH() - 12, 2, Theme.alpha(Theme.mix(0xFF5A606C, 0xFF4EE0A4, t), fade));
-				g.text(font, Theme.ui(mod.enabled().get() ? "On" : "Off"), cx + 18, cy + cardH() - 16, Theme.alpha(Theme.mix(0xFF8F95A1, 0xFFCFEFDF, t), fade), false);
-				Control.switchAt(g, cx + cw - 32, cy + cardH() - 17.5f, t, barHot ? 1 : 0);
-			});
-			GlassFx.end();
+			int y = rowY(i);
+			boolean hot = inside(mouseX, mouseY, 0, y, RAIL_W, rh);
+			rowHover[i] = Theme.approach(rowHover[i], hot ? 1 : 0, dt, 20);
+			rowOn[i] = Theme.approach(rowOn[i], on(i) ? 1 : 0, dt, 18);
+			float near = Math.max(0, 1 - Math.abs(marker - i));   // how much the marker covers this row
+			float cy = y + rh / 2f, lit = Math.max(near, rowHover[i]);
+			int color = Theme.mix(Theme.mix(0xFF737987, 0xFFB4B9C5, rowOn[i]), 0xFFFFFFFF, lit);
+			Caps.LABEL.draw(g, mods.get(i).name(), 14 + 4 * lit, cy, Theme.alpha(color, a));
+			if (switchable(i)) {
+				Control.switchAt(g, switchX(), cy - Control.SWITCH_H / 2f, Control.SWITCH_W, Control.SWITCH_H, rowOn[i],
+						inside(mouseX, mouseY, switchX() - 5, y, Control.SWITCH_W + 10, rh) ? 1 : 0, a);
+			}
 		}
-		g.disableScissor();
+
+		// done: closes the menu
+		boolean hot = inside(mouseX, mouseY, 10, doneY(), RAIL_W - 20, 20);
+		doneHover = Theme.approach(doneHover, hot ? 1 : 0, dt, 18);
+		Glass.pane(g, 10, doneY(), RAIL_W - 20, 20, 5, Theme.mix(Glass.FILL, Theme.ACCENT, doneHover), Theme.mix(Glass.EDGE, 0xFFB9A8FF, doneHover), a);
+		Caps.LABEL.center(g, "Done", RAIL_W / 2f, doneY() + 10, RAIL_W - 30, Theme.alpha(Theme.TEXT, a));
+		if (Winter.on()) {
+			Winter.cap(g, RAIL_KEY, 10, doneY(), RAIL_W - 20, 20, a, doneHover, 5);
+		}
 	}
-	// --- one mod's settings ---
 
-	private void extractDetail(GuiGraphicsExtractor g, ModEntry mod, int mouseX, int mouseY, float dt, float appear, float fade) {
-		// header: back arrow, the mod's name, its switch
-		boolean backHot = inside(mouseX, mouseY, backX(), backY(), BACK, BACK);
-		backHover = Theme.approach(backHover, backHot ? 1 : 0, dt, 18);
-		Glass.pane(g, backX(), backY(), BACK, BACK, Glass.RADIUS, Theme.mix(Glass.FILL, Glass.FILL_HOT, backHover),
-				Theme.mix(Glass.EDGE, Glass.EDGE_HOT, backHover), appear);
-		float icon = BACK * 0.45f;
-		Icons.draw(g, "back", Icons.BACK, backX() + (BACK - icon) / 2f - backHover * 1f, backY() + (BACK - icon) / 2f, icon,
-				Theme.alpha(Theme.mix(0xD0FFFFFF, 0xFFFFFFFF, backHover), appear));
-		g.text(font, Theme.heading(mod.name()), backX() + BACK + 10, backY() + 4, Theme.alpha(Theme.TEXT, fade), false);
-		int idx = mods.indexOf(mod);
-		if (mod.enabled() != null) {
-			Control.switchAt(g, headerSwitchX(), backY() + 4.5f, cardOn[idx], inside(mouseX, mouseY, headerSwitchX() - 4, backY(), 30, BACK) ? 1 : 0);
-			var state = Theme.ui(mod.enabled().get() ? "ON" : "OFF");
-			g.text(font, state, headerSwitchX() - 8 - font.width(state), backY() + 6, Theme.alpha(mod.enabled().get() ? Theme.GOOD : Theme.MUTED, fade), false);
+	private int switchX() {
+		return RAIL_W - 12 - Control.SWITCH_W;
+	}
+
+	// --- the stage: the chosen mod ---
+
+	private void stage(GuiGraphicsExtractor g, int mouseX, int mouseY, float dt, float appear) {
+		ModEntry mod = mods.get(selected);
+		int x = left(), cw = contentW();
+		if (aboutFor != selected || aboutW != cw) {
+			aboutFor = selected;
+			aboutW = cw;
+			about = font.split(Theme.ui(mod.description()), cw);
 		}
-		Draw.hairline(g, innerX(), innerX() + innerW(), panelY() + HEADER - 6, Theme.alpha(0x1CFFFFFF, appear));
+		float in = Theme.easeOutCubic(page), fade = in * appear;
 
-		int cx = innerX(), cw = innerW(), top = contentTop(), bottom = contentBottom();
-		scroll = Theme.approach(scroll, scrollTarget, dt, 14);
-		int offset = Math.round(scroll);
-		float slide = (1 - Theme.easeOutCubic(page)) * 8;
-
-		g.enableScissor(cx - 4, top - 2, cx + cw + 6, bottom);
-		g.pose().pushMatrix();
-		g.pose().translate(slide, 0);
-		int y = top + 2 - offset;
-
-		var lines = font.split(Theme.ui(mod.description()), cw);
-		for (var line : lines) {
-			g.text(font, line, cx, y, Theme.alpha(0xFFD2D6DF, fade), false);
+		// the heading comes in from the left, its switch stays where it is
+		float slide = (1 - in) * -18;
+		Caps.TITLE.draw(g, mod.name(), x + slide, TITLE_Y, Theme.alpha(Theme.TEXT, fade));
+		Draw.round(g, x, TITLE_Y + 16, 34 * in, 2.5f, 0, Theme.alpha(Theme.ACCENT, fade));
+		if (switchable(selected)) {
+			boolean hot = inside(mouseX, mouseY, bigSwitchX(), bigSwitchY(), BIG_SWITCH_W, BIG_SWITCH_H);
+			switchHover = Theme.approach(switchHover, hot ? 1 : 0, dt, 18);
+			Control.switchAt(g, bigSwitchX(), bigSwitchY(), BIG_SWITCH_W, BIG_SWITCH_H, rowOn[selected], switchHover, appear);
+			String state = on(selected) ? "On" : "Off";
+			Caps.LABEL.draw(g, state, bigSwitchX() - 8 - Caps.LABEL.width(state), TITLE_Y,
+					Theme.alpha(Theme.mix(Theme.FAINT, Theme.ACCENT_HI, rowOn[selected]), appear));
+		}
+		int y = TITLE_Y + 24;
+		for (var line : about) {
+			g.text(font, line, x, y, Theme.alpha(Theme.MUTED, fade), false);
 			y += 10;
 		}
 		if (mod.status() != null) {
 			String status = mod.status().get();
 			if (status != null && !status.isEmpty()) {
-				g.text(font, Theme.ui(status), cx, y + 2, Theme.alpha(Theme.ACCENT_HI, fade), false);
-				y += 12;
+				g.text(font, Theme.ui(status), x, y + 2, Theme.alpha(Theme.ACCENT_HI, fade), false);
 			}
 		}
-		y += 8;
 
-		if (mod.preview() != null) {
-			Glass.pane(g, cx, y, cw, PREVIEW_H, 4, Glass.FILL_DARK, Glass.EDGE, fade);
-			g.enableScissor(cx + 1, Math.max(y + 1, top), cx + cw - 1, Math.min(y + PREVIEW_H - 1, bottom));
-			mod.preview().extract(g, font, cx + 1, y + 1, cw - 2, PREVIEW_H - 2);
-			g.disableScissor();
-			y += PREVIEW_H + 10;
+		int top = top(), bottom = bottom();
+		if (beside()) {
+			preview(g, mod, x + cw - previewW(), top + 4, top, bottom, fade);
 		}
+		scroll = Theme.approach(scroll, scrollTarget, dt, 16);
+		int sw = settingsW();
+		float rise = (1 - in) * 10;
+		g.enableScissor(x - 4, top, x + sw + 6, bottom);
+		g.pose().pushMatrix();
+		g.pose().translate(0, rise);
+		int end = settings(g, mod, x, top + 4 - Math.round(scroll), sw, mouseX, mouseY - Math.round(rise), dt, fade);
+		g.pose().popMatrix();
+		g.disableScissor();
+		contentHeight = end + Math.round(scroll) - top;
 
-		// the settings: a card per group, the group's title above it
-		List<List<Control>> groups = new ArrayList<>();
-		List<Control> group = null;
-		for (Control c : mod.controls()) {
-			if (c.isSection() || group == null) {
-				group = new ArrayList<>();
-				groups.add(group);
-			}
-			group.add(c);
+		int max = maxScroll();
+		scrollTarget = Math.max(0, Math.min(scrollTarget, max));
+		if (max > 0) {
+			float track = bottom - top, bar = Math.max(20, track * track / contentHeight);
+			Draw.round(g, x + sw + 7, top, 2, track, 0, Theme.alpha(0x18FFFFFF, appear));
+			Draw.round(g, x + sw + 7, top + (track - bar) * Math.min(1, scroll / max), 2, bar, 0, Theme.alpha(Theme.ACCENT, appear));
 		}
-		for (List<Control> gr : groups) {
+	}
+
+	/** The mod's live picture in a heavy frame. */
+	private void preview(GuiGraphicsExtractor g, ModEntry mod, int x, int y, int clipTop, int clipBottom, float fade) {
+		int w = previewW(), h = previewH();
+		if (y >= clipBottom || y + h <= clipTop) {
+			return;
+		}
+		Draw.round(g, x, y, w, h, 0, Theme.alpha(0xFF050608, fade));
+		g.enableScissor(x + 2, Math.max(y + 2, clipTop), x + w - 2, Math.min(y + h - 2, clipBottom));
+		mod.preview().extract(g, font, x + 2, y + 2, w - 4, h - 4);
+		g.disableScissor();
+		Draw.outline(g, x, y, w, h, 0, Theme.alpha(0x50FFFFFF, fade));
+		// corner brackets, like a viewfinder
+		int c = Theme.alpha(Theme.ACCENT, fade);
+		Draw.round(g, x, y, 14, 2, 0, c);
+		Draw.round(g, x, y, 2, 14, 0, c);
+		Draw.round(g, x + w - 14, y + h - 2, 14, 2, 0, c);
+		Draw.round(g, x + w - 2, y + h - 14, 2, 14, 0, c);
+		if (Winter.on()) {
+			Winter.cap(g, mod, x, y, w, h, fade, 0, 0);
+			Winter.icicles(g, mod, x + 3, y + h, w - 6, fade);
+		}
+	}
+
+	/** Draws the settings from y down and returns where they end. */
+	private int settings(GuiGraphicsExtractor g, ModEntry mod, int x, int y, int w, int mouseX, int mouseY, float dt, float fade) {
+		int top = top(), bottom = bottom();
+		if (mod.preview() != null && !beside()) {
+			preview(g, mod, x, y, top, bottom, fade);
+			y += previewH() + 8;
+		}
+		// the mouse only counts where the settings show
+		int my = mouseY >= top && mouseY < bottom ? mouseY : Integer.MIN_VALUE / 2;
+		for (List<Control> group : groups.get(selected)) {
 			int start = 0;
-			if (gr.get(0).isSection()) {
-				gr.get(0).place(cx + 2, y, cw);
-				gr.get(0).extract(g, font, mouseX, mouseY, dt);
-				y += gr.get(0).height();
+			if (group.get(0).isSection()) {
+				y = row(g, group.get(0), x, y, w, mouseX, my, dt, top, bottom);
 				start = 1;
 			}
 			int h = 0;
-			for (int i = start; i < gr.size(); i++) {
-				h += gr.get(i).height();
+			for (int i = start; i < group.size(); i++) {
+				h += group.get(i).height();
 			}
-			if (h > 0) {
-				Glass.pane(g, cx, y, cw, h + 8, 3, 0x50141820, 0x20FFFFFF, fade);
-				int ry = y + 4;
-				for (int i = start; i < gr.size(); i++) {
-					Control c = gr.get(i);
-					c.place(cx + 10, ry, cw - 20);
-					c.extract(g, font, mouseX - Math.round(slide), mouseY, dt);
-					ry += c.height();
-					if (i < gr.size() - 1 && !gr.get(i + 1).isSection()) {
-						Draw.hairline(g, cx + 10, cx + cw - 10, ry, Theme.alpha(0x1CFFFFFF, fade));
-					}
-				}
-				y += h + 8 + 8;
+			if (h == 0) {
+				continue;
 			}
+			if (y < bottom && y + h + 6 > top) {
+				Glass.pane(g, x, y, w, h + 6, 5, 0xE00D0F14, 0x1EFFFFFF, fade);
+			}
+			int ry = y + 3;
+			for (int i = start; i < group.size(); i++) {
+				ry = row(g, group.get(i), x + 9, ry, w - 18, mouseX, my, dt, top, bottom);
+			}
+			y += h + 6 + 6;
 		}
-		contentHeight = y + offset - top;
-		g.pose().popMatrix();
-		g.disableScissor();
+		return y;
+	}
 
-		int max = Math.max(0, contentHeight - (bottom - top));
-		if (max > 0) {
-			float track = bottom - top;
-			float bar = Math.max(20, track * track / Math.max(1, contentHeight));
-			float by = top + (track - bar) * (scroll / max);
-			Draw.pill(g, panelX() + panelW() - 6, by, 2, bar, Theme.alpha(0xFFFFFFFF, 0.25f));
+	/** Places a control and draws it if it shows; returns where the next one starts. */
+	private int row(GuiGraphicsExtractor g, Control c, int x, int y, int w, int mouseX, int mouseY, float dt, int top, int bottom) {
+		int h = c.height();
+		c.place(x, y, w);
+		if (y < bottom && y + h > top) {
+			c.extract(g, font, mouseX, mouseY, dt);
 		}
-		scrollTarget = Math.max(0, Math.min(scrollTarget, max));
+		return y + h;
+	}
+
+	private int maxScroll() {
+		return Math.max(0, contentHeight - (bottom() - top()));
 	}
 
 	private static boolean inside(double mx, double my, double x, double y, double w, double h) {
 		return mx >= x && mx < x + w && my >= y && my < y + h;
 	}
 
+	// --- input ---
+
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		// the grid and a mod's settings both scroll when they don't fit
-		{
-			scrollTarget = Math.max(0, Math.min(Math.max(0, contentHeight - (contentBottom() - contentTop())), scrollTarget - (float) scrollY * 28));
-			return true;
+		if (mods.isEmpty()) {
+			return false;
 		}
+		scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget - (float) scrollY * 30));
+		return true;
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		double mx = event.x(), my = event.y();
-		if (selected < 0) {
-			if (inside(mx, my, closeX() - 3, closeY() - 3, 16, 16)) {
+		if (mods.isEmpty()) {
+			return super.mouseClicked(event, doubleClick);
+		}
+		if (mx < RAIL_W) {
+			if (inside(mx, my, 10, doneY(), RAIL_W - 20, 20)) {
 				onClose();
 				return true;
 			}
-			int cw = cardW();
 			for (int i = 0; i < mods.size(); i++) {
-				int x = cardX(i), y = cardY(i);
-				if (inside(mx, my, x, y, cw, cardH())) {
-					ModEntry mod = mods.get(i);
-					if (mod.enabled() != null && inside(mx, my, x + cw - 34, y + cardH() - 20, 30, 16)) {
-						mod.setEnabled().accept(!mod.enabled().get());
-						save.run();
+				if (inside(mx, my, 0, rowY(i), RAIL_W, rowH())) {
+					if (switchable(i) && mx >= switchX() - 5) {
+						toggle(i);
 					} else {
 						select(i);
 					}
@@ -385,24 +390,17 @@ public class YahuScreen extends Screen {
 			}
 			return super.mouseClicked(event, doubleClick);
 		}
-
-		if (inside(mx, my, backX(), backY(), BACK, BACK)) {
-			select(-1);
+		if (switchable(selected) && inside(mx, my, bigSwitchX(), bigSwitchY(), BIG_SWITCH_W, BIG_SWITCH_H)) {
+			toggle(selected);
 			return true;
 		}
-		if (mods.get(selected).enabled() != null && inside(mx, my, headerSwitchX() - 4, backY(), 30, BACK)) {
-			ModEntry mod = mods.get(selected);
-			mod.setEnabled().accept(!mod.enabled().get());
-			save.run();
-			return true;
-		}
-		if (my >= contentTop() && my < contentBottom()) {
-			for (Control control : mods.get(selected).controls()) {
-				if (control.click(mx, my)) {
-					active = control;
-					save.run();
-					return true;
-				}
+		boolean shown = my >= top() && my < bottom();
+		for (Control control : mods.get(selected).controls()) {
+			// a click elsewhere still reaches the search field, which lets go of the keyboard then
+			if ((shown || control instanceof PackControls.Search) && control.click(mx, shown ? my : -1)) {
+				active = control;
+				save.run();
+				return true;
 			}
 		}
 		return super.mouseClicked(event, doubleClick);
@@ -430,7 +428,7 @@ public class YahuScreen extends Screen {
 
 	/** The search field that has the keyboard, if any. */
 	private PackControls.Search typing() {
-		if (selected < 0) {
+		if (mods.isEmpty()) {
 			return null;
 		}
 		for (Control c : mods.get(selected).controls()) {
@@ -453,12 +451,12 @@ public class YahuScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		PackControls.Search field = typing();
-		if (field != null && (field.key(event.key()))) {
-			return true;  // typing keeps the keys, Esc leaves the field
+		if (field != null) {
+			// typing keeps the keys, Esc leaves the field
+			return field.key(event.key()) || super.keyPressed(event);
 		}
-		// Esc in a mod's settings goes back to the grid first
-		if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE && selected >= 0) {
-			select(-1);
+		if (event.key() == InputConstants.KEY_DOWN || event.key() == InputConstants.KEY_UP) {
+			select(selected + (event.key() == InputConstants.KEY_DOWN ? 1 : -1));
 			return true;
 		}
 		return super.keyPressed(event);

@@ -94,6 +94,41 @@ public final class Tex {
 		});
 	}
 
+	private static final java.util.Map<Integer, Identifier> CUTS = new java.util.HashMap<>();
+	private static final java.util.Map<Integer, Identifier> CUT_RINGS = new java.util.HashMap<>();
+
+	/**
+	 * The corners of our boxes: a d pixel square with its top left and bottom right corner cut off at 45 degrees, half of d
+	 * wide. Used in quarters like a disk, so a box gets two hard cuts and two square corners.
+	 */
+	public static Identifier cut(int d) {
+		return CUTS.computeIfAbsent(Math.max(2, Math.min(512, d)), k -> {
+			Identifier id = Identifier.fromNamespaceAndPath("yahu", "generated/cut_" + k);
+			Minecraft.getInstance().getTextureManager().register(id, new Smooth("yahu cut " + k, image(k, (x, y) -> argb(coverage(cutDistance(x, y, k)), 0xFFFFFF)), false));
+			return id;
+		});
+	}
+
+	/** The one pixel edge of {@link #cut}: the corners of hairline outlines. */
+	public static Identifier cutRing(int d) {
+		return CUT_RINGS.computeIfAbsent(Math.max(2, Math.min(512, d)), k -> {
+			Identifier id = Identifier.fromNamespaceAndPath("yahu", "generated/cut_ring_" + k);
+			Minecraft.getInstance().getTextureManager().register(id, new Smooth("yahu cut ring " + k, image(k, (x, y) -> {
+				double dist = cutDistance(x, y, k);
+				return argb(coverage(dist) - coverage(dist - 1), 0xFFFFFF);
+			}), false));
+			return id;
+		});
+	}
+
+	/** How far inside the cut square a pixel's middle is. */
+	private static double cutDistance(int x, int y, int size) {
+		double px = x + 0.5, py = y + 0.5, half = size / 2.0;
+		double sides = Math.min(Math.min(px, py), Math.min(size - px, size - py));
+		double topLeft = (px + py - half) / Math.sqrt(2), bottomRight = (2 * size - half - px - py) / Math.sqrt(2);
+		return Math.min(sides, Math.min(topLeft, bottomRight));
+	}
+
 	/** A ring one screen pixel thick along the edge of a d pixel disk: the corners of hairline outlines. */
 	public static Identifier ring(int d) {
 		int size = Math.max(2, Math.min(512, d));

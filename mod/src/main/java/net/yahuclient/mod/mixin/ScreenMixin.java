@@ -28,6 +28,7 @@ public abstract class ScreenMixin {
 		// small cut-outs (the chosen tab on the create world screen) would show as a darker box: leave them out
 		if (h >= 40 || w >= Minecraft.getInstance().getWindow().getGuiScaledWidth() * 0.6f) {
 			Background.tint(g, x, y, w, h, Minecraft.getInstance().level != null);
+			Background.snow(g, w, h);
 		}
 		ci.cancel();
 	}
@@ -53,6 +54,7 @@ public abstract class ScreenMixin {
 		if (yahu$styled()) {
 			net.yahuclient.mod.ui.MenuFont.begin();
 		}
+		Background.newFrame();
 		net.yahuclient.mod.inventory.InventoryLook.newFrame();
 		var menu = net.yahuclient.mod.YahuMod.config().menu;
 		// the Yahu menu keeps its glass and rain even with the menu look off
@@ -83,6 +85,8 @@ public abstract class ScreenMixin {
 			}
 			g.blurBeforeThisStratum();
 			Background.tint(g, 0, 0, g.guiWidth(), g.guiHeight(), false);
+			TitleLayout.shade(g);
+			Background.snow(g, g.guiWidth(), g.guiHeight());
 			TitleLayout.frame();
 		}
 	}
@@ -93,6 +97,7 @@ public abstract class ScreenMixin {
 			return;
 		}
 		Background.tint(g, 0, 0, g.guiWidth(), g.guiHeight(), true);
+		Background.snow(g, g.guiWidth(), g.guiHeight());
 		ci.cancel();
 	}
 

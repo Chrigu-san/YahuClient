@@ -48,7 +48,7 @@ public class YahuLookGameTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		this.context = context;
-		if (System.getProperty("yahu.test", "all").equals("title")) {
+		if (!java.util.List.of("all", "look").contains(System.getProperty("yahu.test", "all"))) {
 			return;
 		}
 		context.runOnClient(mc -> {
@@ -69,6 +69,9 @@ public class YahuLookGameTest implements FabricClientGameTest {
 		context.clickScreenButton("options.sounds");
 		context.waitTicks(8);
 		shot("sound-sliders");
+		// a list with a chosen row
+		open(() -> new net.minecraft.client.gui.screens.options.LanguageSelectScreen(new TitleScreen(), Minecraft.getInstance().options,
+				Minecraft.getInstance().getLanguageManager()), "language");
 		context.setScreen(() -> new TitleScreen());
 		context.waitForScreen(TitleScreen.class);
 		context.clickScreenButton("menu.singleplayer");
@@ -100,16 +103,16 @@ public class YahuLookGameTest implements FabricClientGameTest {
 			shot("inventory-effect");
 			server.runCommand("effect clear @a");
 
-			container("furnace", FurnaceMenu::new, FurnaceScreen::new, "Furnace");
-			container("crafting", CraftingMenu::new, CraftingScreen::new, "Crafting");
-			container("anvil", AnvilMenu::new, AnvilScreen::new, "Repair & Name");
-			container("enchanting", EnchantmentMenu::new, EnchantmentScreen::new, "Enchant");
-			container("grindstone", net.minecraft.world.inventory.GrindstoneMenu::new, net.minecraft.client.gui.screens.inventory.GrindstoneScreen::new, "Grindstone");
-			container("brewing", net.minecraft.world.inventory.BrewingStandMenu::new, net.minecraft.client.gui.screens.inventory.BrewingStandScreen::new, "Brewing");
-			container("loom", net.minecraft.world.inventory.LoomMenu::new, net.minecraft.client.gui.screens.inventory.LoomScreen::new, "Loom");
-			container("trading", net.minecraft.world.inventory.MerchantMenu::new, net.minecraft.client.gui.screens.inventory.MerchantScreen::new, "Villager");
-			container("beacon", net.minecraft.world.inventory.BeaconMenu::new, net.minecraft.client.gui.screens.inventory.BeaconScreen::new, "Beacon");
-			container("stonecutter", StonecutterMenu::new, StonecutterScreen::new, "Stonecutter");
+			container("furnace", FurnaceMenu::new, FurnaceScreen::new, "container.furnace");
+			container("crafting", CraftingMenu::new, CraftingScreen::new, "container.crafting");
+			container("anvil", AnvilMenu::new, AnvilScreen::new, "container.repair");
+			container("enchanting", EnchantmentMenu::new, EnchantmentScreen::new, "container.enchant");
+			container("grindstone", net.minecraft.world.inventory.GrindstoneMenu::new, net.minecraft.client.gui.screens.inventory.GrindstoneScreen::new, "container.grindstone_title");
+			container("brewing", net.minecraft.world.inventory.BrewingStandMenu::new, net.minecraft.client.gui.screens.inventory.BrewingStandScreen::new, "container.brewing");
+			container("loom", net.minecraft.world.inventory.LoomMenu::new, net.minecraft.client.gui.screens.inventory.LoomScreen::new, "container.loom");
+			container("trading", net.minecraft.world.inventory.MerchantMenu::new, net.minecraft.client.gui.screens.inventory.MerchantScreen::new, "entity.minecraft.villager.farmer");
+			container("beacon", net.minecraft.world.inventory.BeaconMenu::new, net.minecraft.client.gui.screens.inventory.BeaconScreen::new, "container.beacon");
+			container("stonecutter", StonecutterMenu::new, StonecutterScreen::new, "container.stonecutter");
 
 			context.setScreen(() -> null);
 			server.runCommand("recipe give @a minecraft:furnace");
@@ -220,8 +223,8 @@ public class YahuLookGameTest implements FabricClientGameTest {
 		context.getInput().pressKey(InputConstants.KEY_RSHIFT);
 		context.waitForScreen(YahuScreen.class);
 		context.waitTicks(20);
-		shot("menu-grid");
-		String[] pages = {"hud", "crosshair", "lyrics", "skybox", "inventory"};
+		shot("menu-open");
+		String[] pages = {"hud", "crosshair", "lyrics", "skybox", "inventory", "packs", "menu"};
 		for (int i = 0; i < pages.length; i++) {
 			int page = i;
 			context.runOnClient(mc -> ((YahuScreen) mc.gui.screen()).select(page));
@@ -237,7 +240,7 @@ public class YahuLookGameTest implements FabricClientGameTest {
 	private <M extends AbstractContainerMenu> void container(String name, BiFunction<Integer, Inventory, M> menu, ScreenMaker<M> screen, String title) {
 		open(() -> {
 			var inventory = Minecraft.getInstance().player.getInventory();
-			return screen.make(menu.apply(0, inventory), inventory, Component.literal(title));
+			return screen.make(menu.apply(0, inventory), inventory, Component.translatable(title));
 		}, name);
 	}
 

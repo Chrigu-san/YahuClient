@@ -1,8 +1,20 @@
 package net.yahuclient.mod.crosshair;
 
+import org.joml.Matrix3x2f;
+import org.jspecify.annotations.Nullable;
+
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.resources.Identifier;
 import net.yahuclient.mod.config.YahuConfig;
+import net.yahuclient.mod.crosshair.CrosshairGeometry.Rect;
 import net.yahuclient.mod.ui.Draw;
 import net.yahuclient.mod.ui.Theme;
 
@@ -17,11 +29,19 @@ public final class CrosshairRenderer {
 		public static final State IDLE = new State(false, Long.MAX_VALUE, 1f, 0, false, false);
 	}
 
+	private static final Arms MAIN = new Arms(), HIT = new Arms();
+	private static final Ring STROKE = new Ring(), OUTLINE = new Ring();
+	private static Rect square;
+	private static int[] charge;
+
 	private CrosshairRenderer() {
 	}
 
 	/** The crosshair centered at (x, y) in the current GUI coordinates. */
 	public static void draw(GuiGraphicsExtractor g, YahuConfig.Crosshair c, State s, float x, float y) {
+		if (c.opacity <= 0 && !(c.hitMarker && s.sinceHitMs() >= 0 && s.sinceHitMs() < c.hitMarkerMs)) {
+			return;
+		}
 		float scale = (float) Minecraft.getInstance().getWindow().getGuiScale();
 		g.pose().pushMatrix();
 		g.pose().translate(x, y);
@@ -40,13 +60,13 @@ public final class CrosshairRenderer {
 		int gap = c.gap + CrosshairGeometry.spread(c.spread, s.horizontalSpeed(), s.inAir(), s.sprinting());
 
 		// outlines first, so the parts sit on top of them
-		if (ow > 0) {
+		if (ow > 0 && outlineColor >>> 24 != 0) {
 			arms(g, c, gap, ow, outlineColor);
 			if (c.dot) {
 				dot(g, c, ow, outlineColor);
 			}
 			if (c.ring) {
-				ring(g, c, c.ringRadius, c.ringThickness + 2 * ow, outlineColor);
+				OUTLINE.draw(g, c, c.ringRadius, c.ringThickness + 2 * ow, outlineColor);
 			}
 		}
 		arms(g, c, gap, 0, color);
@@ -54,7 +74,7 @@ public final class CrosshairRenderer {
 			dot(g, c, 0, dotColor);
 		}
 		if (c.ring) {
-			ring(g, c, c.ringRadius, c.ringThickness, color);
+			STROKE.draw(g, c, c.ringRadius, c.ringThickness, color);
 		}
 
 		int reach = Math.max(c.arms == YahuConfig.Arms.NONE ? 0 : gap + c.armLength, c.ring ? c.ringRadius : 0);
@@ -65,7 +85,7 @@ public final class CrosshairRenderer {
 			hitMarker(g, reach + 3, Math.max(2, c.hitMarkerSize), Theme.alpha(c.hitMarkerColor | 0xFF000000, fade), outlineColor, fade);
 		}
 
-		if (s.attackStrength() < 1f) {
+		if (opacity > 0 && c.charge != YahuConfig.Charge.OFF && s.attackStrength() < 1f) {
 			int charged = Theme.alpha(c.color | 0xFF000000, opacity);
 			if (c.charge == YahuConfig.Charge.BAR) {
 				int w = Math.max(16, 2 * reach + 1);
@@ -78,19 +98,36 @@ public final class CrosshairRenderer {
 		}
 	}
 
+	private static final class Arms {
+		YahuConfig.Arms type;
+		int length, thickness, gap;
+		Rect[] rects;
+
+		void draw(GuiGraphicsExtractor g, YahuConfig.Arms shape, int len, int thick, int space, int grow, int color) {
+			if (shape == YahuConfig.Arms.NONE || len <= 0 || color >>> 24 == 0) {
+				return;
+			}
+			if (type != shape || length != len || thickness != thick || gap != space) {
+				type = shape;
+				length = len;
+				thickness = thick;
+				gap = space;
+				rects = CrosshairGeometry.arms(shape, len, thick, space).toArray(Rect[]::new);
+			}
+			for (Rect r : rects) {
+				fill(g, r, grow, color);
+			}
+		}
+	}
+
 	private static void arms(GuiGraphicsExtractor g, YahuConfig.Crosshair c, int gap, int grow, int color) {
 		if (c.arms == YahuConfig.Arms.X) {
-			// the cross turned a quarter turn: diagonal arms, drawn rotated by the GPU so they stay straight
 			g.pose().pushMatrix();
 			g.pose().rotate((float) Math.toRadians(45));
-			for (var r : CrosshairGeometry.arms(YahuConfig.Arms.CROSS, c.armLength, c.armThickness, gap)) {
-				fill(g, r.grow(grow), color);
-			}
-			g.pose().popMatrix();
-			return;
 		}
-		for (var r : CrosshairGeometry.arms(c.arms, c.armLength, c.armThickness, gap)) {
-			fill(g, r.grow(grow), color);
+		MAIN.draw(g, c.arms, c.armLength, c.armThickness, gap, grow, color);
+		if (c.arms == YahuConfig.Arms.X) {
+			g.pose().popMatrix();
 		}
 	}
 
@@ -100,7 +137,10 @@ public final class CrosshairRenderer {
 			float center = (c.dotSize % 2 == 1) ? 0.5f : 0f;
 			Draw.circle(g, center, center, c.dotSize / 2f + grow, color);
 		} else {
-			fill(g, CrosshairGeometry.squareDot(c.dotSize).grow(grow), color);
+			if (square == null || square.w() != c.dotSize) {
+				square = CrosshairGeometry.squareDot(c.dotSize);
+			}
+			fill(g, square, grow, color);
 		}
 	}
 
@@ -108,51 +148,85 @@ public final class CrosshairRenderer {
 	 * A ring of this radius and thickness in screen pixels, smooth: painted for exactly its size (its edges smoothed over a
 	 * pixel), not stacked from squares. Centered like the arms (on a pixel's middle when they are an odd width).
 	 */
-	private static void ring(GuiGraphicsExtractor g, YahuConfig.Crosshair c, int radius, int thickness, int color) {
-		// the ring's middle, in screen pixels around the crosshair's center: on a pixel's middle when the arms are odd
-		float cx = (c.armThickness % 2 == 1) ? 0.5f : 0f;
-		float outer = radius + thickness / 2f;
-		int size = (int) Math.ceil(outer * 2) + 4;
-		int x0 = (int) Math.floor(cx - size / 2f);
-		float local = cx - x0;   // the middle inside the texture, in pixels from its corner
-		float r = radius, half = thickness / 2f;
-		String name = "crosshair_ring_" + radius + "_" + thickness + "_" + (cx == 0.5f ? "c" : "e");
-		var tex = net.yahuclient.mod.ui.Tex.shape(name, size, (x, y, px) -> {
-			// x, y run from -1 to 1 across the texture: back to pixels from its corner
-			double lx = (x + 1) / 2 * size, ly = (y + 1) / 2 * size;
-			double edge = Math.abs(Math.hypot(lx - local, ly - local) - r) - half;
-			// px is half a pixel in the shape's units; in pixels that is half a pixel too
-			return ((int) Math.round(net.yahuclient.mod.ui.Tex.cover(edge, .5) * 255) << 24) | 0xFFFFFF;
-		});
-		g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, x0, x0, 0, 0, size, size, size, size, size, size, color);
+	private static final class Ring {
+		int lastRadius, lastThickness, parity, size, x0;
+		Identifier texture;
+
+		void draw(GuiGraphicsExtractor g, YahuConfig.Crosshair c, int radius, int thickness, int color) {
+			if (color >>> 24 == 0) {
+				return;
+			}
+			if (texture == null || radius != lastRadius || thickness != lastThickness || parity != (c.armThickness & 1)) {
+				lastRadius = radius;
+				lastThickness = thickness;
+				parity = c.armThickness & 1;
+				size = radius * 2 + thickness + 4;
+				x0 = (int) Math.floor((parity - size) / 2f);
+				float local = parity * .5f - x0;
+				String name = "crosshair_ring_" + radius + "_" + thickness + "_" + parity;
+				texture = net.yahuclient.mod.ui.Tex.shape(name, size, (x, y, px) -> {
+					double lx = (x + 1) / 2 * size, ly = (y + 1) / 2 * size;
+					double edge = Math.abs(Math.hypot(lx - local, ly - local) - radius) - thickness * .5;
+					return ((int) Math.round(net.yahuclient.mod.ui.Tex.cover(edge, .5) * 255) << 24) | 0xFFFFFF;
+				});
+			}
+			g.blit(RenderPipelines.GUI_TEXTURED, texture, x0, x0, 0, 0, size, size, size, size, size, size, color);
+		}
 	}
+
 	private static void hitMarker(GuiGraphicsExtractor g, int radius, int size, int color, int outline, float fade) {
 		g.pose().pushMatrix();
 		g.pose().rotate((float) Math.toRadians(45));
-		int t = 2;
-		int[][] arms = { { -t / 2, -radius - size, t, size }, { -t / 2, radius, t, size }, { -radius - size, -t / 2, size, t }, { radius, -t / 2, size, t } };
-		for (int[] a : arms) {
-			g.fill(a[0] - 1, a[1] - 1, a[0] + a[2] + 1, a[1] + a[3] + 1, Theme.alpha(outline, fade));
-		}
-		for (int[] a : arms) {
-			g.fill(a[0], a[1], a[0] + a[2], a[1] + a[3], color);
-		}
+		HIT.draw(g, YahuConfig.Arms.CROSS, size, 2, radius - 1, 1, Theme.alpha(outline, fade));
+		HIT.draw(g, YahuConfig.Arms.CROSS, size, 2, radius - 1, 0, color);
 		g.pose().popMatrix();
 	}
 
 	private static void chargeRing(GuiGraphicsExtractor g, int radius, float strength, int color) {
-		// small squares along the circle, clockwise from the top, as far as the attack has charged
-		int steps = Math.max(24, radius * 6);
-		int shown = Math.round(steps * clamp(strength));
-		for (int i = 0; i < steps; i++) {
-			double a = -Math.PI / 2 + i * 2 * Math.PI / steps;
-			int px = (int) Math.round(Math.cos(a) * radius), py = (int) Math.round(Math.sin(a) * radius);
-			g.fill(px, py, px + 2, py + 2, i < shown ? color : Theme.alpha(0xFF000000, 0.45f));
+		// Reach is at least five pixels here, so the step count identifies the radius.
+		int steps = radius * 6;
+		if (charge == null || charge.length != steps * 2) {
+			charge = new int[steps * 2];
+			for (int i = 0; i < steps; i++) {
+				double angle = -Math.PI / 2 + i * 2 * Math.PI / steps;
+				charge[2 * i] = (int) Math.round(Math.cos(angle) * radius);
+				charge[2 * i + 1] = (int) Math.round(Math.sin(angle) * radius);
+			}
+		}
+		var bounds = new ScreenRectangle(-radius, -radius, radius * 2 + 2, radius * 2 + 2).transformMaxBounds(g.pose());
+		var clip = g.scissorStack.peek();
+		if (clip == null || (bounds = clip.intersection(bounds)) != null) {
+			g.guiRenderState.addGuiElement(new ChargeRing(new Matrix3x2f(g.pose()), clip, bounds, charge, Math.round(steps * clamp(strength)), color));
 		}
 	}
 
-	private static void fill(GuiGraphicsExtractor g, CrosshairGeometry.Rect r, int color) {
-		g.fill(r.x(), r.y(), r.x() + r.w(), r.y() + r.h(), color);
+	// One element for the entire arc. The array is immutable once submitted.
+	private record ChargeRing(Matrix3x2f pose, @Nullable ScreenRectangle scissorArea, ScreenRectangle bounds,
+			int[] points, int shown, int color) implements GuiElementRenderState {
+		@Override
+		public RenderPipeline pipeline() {
+			return RenderPipelines.GUI;
+		}
+
+		@Override
+		public TextureSetup textureSetup() {
+			return TextureSetup.noTexture();
+		}
+
+		@Override
+		public void buildVertices(VertexConsumer out) {
+			for (int i = 0; i < points.length; i += 2) {
+				int x = points[i], y = points[i + 1], tint = i < shown * 2 ? color : 0x73000000;
+				out.addVertexWith2DPose(pose, x, y).setColor(tint);
+				out.addVertexWith2DPose(pose, x, y + 2).setColor(tint);
+				out.addVertexWith2DPose(pose, x + 2, y + 2).setColor(tint);
+				out.addVertexWith2DPose(pose, x + 2, y).setColor(tint);
+			}
+		}
+	}
+
+	private static void fill(GuiGraphicsExtractor g, Rect r, int grow, int color) {
+		g.fill(r.x() - grow, r.y() - grow, r.x() + r.w() + grow, r.y() + r.h() + grow, color);
 	}
 
 	private static float clamp(float v) {

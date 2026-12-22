@@ -26,6 +26,8 @@ public final class Warp {
 
 	private final float cx, cy, cosX, sinX, cosY, sinY, push, distance;
 	private final Matrix3x2f pose;
+	private Identifier lastTexture;
+	private TextureSetup setup;
 
 	private Warp(GuiGraphicsExtractor g, float cx, float cy, float rxDeg, float ryDeg, float push, float distance) {
 		this.cx = cx;
@@ -69,66 +71,80 @@ public final class Warp {
 
 	/** Where a point lands: x, y and how much it shrank with distance there. */
 	public float[] project(float x, float y) {
-		float lx = x - cx, ly = y - cy;
-		// lean the right side back (about Y), then the top back (about X)
-		float x1 = lx * cosY;
-		float z1 = -lx * sinY;
-		float y2 = ly * cosX;
-		float z2 = z1 + ly * sinX + push;
-		float s = distance / (distance - z2);
-		return new float[] {cx + x1 * s, cy + y2 * s, s};
+		float s = scaleAt(x, y);
+		return new float[] {projectX(x, s), projectY(y, s), s};
+	}
+
+	float scaleAt(float x, float y) {
+		return distance / (distance - (-(x - cx) * sinY + (y - cy) * sinX + push));
+	}
+
+	float projectX(float x, float s) {
+		return cx + (x - cx) * cosY * s;
+	}
+
+	float projectY(float y, float s) {
+		return cy + (y - cy) * cosX * s;
 	}
 
 	// --- shapes ---
 
 	/** A solid quad, top and bottom color (a vertical gradient when they differ). */
 	public void quad(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, int top, int bottom) {
-		if (x1 <= x0 || y1 <= y0) {
-			return;
+		if (x1 > x0 && y1 > y0 && ((top | bottom) >>> 24) != 0) {
+			submit(g, RenderPipelines.GUI, TextureSetup.noTexture(), x0, y0, x1, y1, 0, 0, 0, 0, top, bottom);
 		}
-		float[] a = project(x0, y0), b = project(x0, y1), c = project(x1, y1), d = project(x1, y0);
-		g.guiRenderState.addGuiElement(new Quad(RenderPipelines.GUI, TextureSetup.noTexture(), pose, a, b, c, d, 0, 0, 0, 0, top, bottom, false,
-				g.scissorStack.peek()));
 	}
 
 	/** A textured quad (u, v from 0 to 1 across the texture). */
 	public void texture(GuiGraphicsExtractor g, Identifier texture, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1,
 			int color) {
-		if (x1 <= x0 || y1 <= y0) {
+		if (x1 <= x0 || y1 <= y0 || color >>> 24 == 0) {
 			return;
 		}
-		var tex = Minecraft.getInstance().getTextureManager().getTexture(texture);
-		float[] a = project(x0, y0), b = project(x0, y1), c = project(x1, y1), d = project(x1, y0);
-		g.guiRenderState.addGuiElement(new Quad(RenderPipelines.GUI_TEXTURED, TextureSetup.singleTexture(tex.getTextureView(), tex.getSampler()), pose, a,
-				b, c, d, u0, v0, u1, v1, color, color, true, g.scissorStack.peek()));
+		if (lastTexture != texture) {
+			var tex = Minecraft.getInstance().getTextureManager().getTexture(texture);
+			setup = TextureSetup.singleTexture(tex.getTextureView(), tex.getSampler());
+			lastTexture = texture;
+		}
+		submit(g, RenderPipelines.GUI_TEXTURED, setup, x0, y0, x1, y1, u0, v0, u1, v1, color, color);
 	}
 
-	/** Our own GUI element: a quad with four free corners (they come in projected). */
-	private record Quad(RenderPipeline pipeline, TextureSetup textureSetup, Matrix3x2fc pose, float[] a, float[] b, float[] c, float[] d, float u0,
-			float v0, float u1, float v1, int top, int bottom, boolean textured, @Nullable ScreenRectangle scissorArea)
-			implements GuiElementRenderState {
+	private void submit(GuiGraphicsExtractor g, RenderPipeline pipeline, TextureSetup texture, float x0, float y0, float x1, float y1,
+			float u0, float v0, float u1, float v1, int top, int bottom) {
+		float a = scaleAt(x0, y0), b = scaleAt(x0, y1), c = scaleAt(x1, y1), d = scaleAt(x1, y0);
+		float ax = projectX(x0, a), ay = projectY(y0, a), bx = projectX(x0, b), by = projectY(y1, b);
+		float cx = projectX(x1, c), cy = projectY(y1, c), dx = projectX(x1, d), dy = projectY(y0, d);
+		// Vanilla queries every previous element's bounds again when choosing a layer.
+		int x = (int) Math.floor(Math.min(Math.min(ax, bx), Math.min(cx, dx)));
+		int y = (int) Math.floor(Math.min(Math.min(ay, by), Math.min(cy, dy)));
+		int right = (int) Math.ceil(Math.max(Math.max(ax, bx), Math.max(cx, dx)));
+		int bottomY = (int) Math.ceil(Math.max(Math.max(ay, by), Math.max(cy, dy)));
+		ScreenRectangle bounds = new ScreenRectangle(x, y, right - x + 1, bottomY - y + 1).transformMaxBounds(pose);
+		ScreenRectangle clip = g.scissorStack.peek();
+		if (clip != null && (bounds = clip.intersection(bounds)) == null) {
+			return;
+		}
+		g.guiRenderState.addGuiElement(new Quad(pipeline, texture, pose, ax, ay, bx, by, cx, cy, dx, dy,
+				u0, v0, u1, v1, top, bottom, clip, bounds));
+	}
+
+	private record Quad(RenderPipeline pipeline, TextureSetup textureSetup, Matrix3x2fc pose, float ax, float ay, float bx, float by,
+			float cx, float cy, float dx, float dy, float u0, float v0, float u1, float v1, int top, int bottom,
+			@Nullable ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
 		@Override
 		public void buildVertices(VertexConsumer out) {
-			if (textured) {
-				out.addVertexWith2DPose(pose, a[0], a[1]).setUv(u0, v0).setColor(top);
-				out.addVertexWith2DPose(pose, b[0], b[1]).setUv(u0, v1).setColor(bottom);
-				out.addVertexWith2DPose(pose, c[0], c[1]).setUv(u1, v1).setColor(bottom);
-				out.addVertexWith2DPose(pose, d[0], d[1]).setUv(u1, v0).setColor(top);
+			if (pipeline == RenderPipelines.GUI_TEXTURED) {
+				out.addVertexWith2DPose(pose, ax, ay).setUv(u0, v0).setColor(top);
+				out.addVertexWith2DPose(pose, bx, by).setUv(u0, v1).setColor(bottom);
+				out.addVertexWith2DPose(pose, cx, cy).setUv(u1, v1).setColor(bottom);
+				out.addVertexWith2DPose(pose, dx, dy).setUv(u1, v0).setColor(top);
 			} else {
-				out.addVertexWith2DPose(pose, a[0], a[1]).setColor(top);
-				out.addVertexWith2DPose(pose, b[0], b[1]).setColor(bottom);
-				out.addVertexWith2DPose(pose, c[0], c[1]).setColor(bottom);
-				out.addVertexWith2DPose(pose, d[0], d[1]).setColor(top);
+				out.addVertexWith2DPose(pose, ax, ay).setColor(top);
+				out.addVertexWith2DPose(pose, bx, by).setColor(bottom);
+				out.addVertexWith2DPose(pose, cx, cy).setColor(bottom);
+				out.addVertexWith2DPose(pose, dx, dy).setColor(top);
 			}
-		}
-
-		@Override
-		public @Nullable ScreenRectangle bounds() {
-			float minX = Math.min(Math.min(a[0], b[0]), Math.min(c[0], d[0])), maxX = Math.max(Math.max(a[0], b[0]), Math.max(c[0], d[0]));
-			float minY = Math.min(Math.min(a[1], b[1]), Math.min(c[1], d[1])), maxY = Math.max(Math.max(a[1], b[1]), Math.max(c[1], d[1]));
-			int x = (int) Math.floor(minX), y = (int) Math.floor(minY);
-			ScreenRectangle r = new ScreenRectangle(x, y, (int) Math.ceil(maxX) - x + 1, (int) Math.ceil(maxY) - y + 1).transformMaxBounds(pose);
-			return scissorArea != null ? scissorArea.intersection(r) : r;
 		}
 	}
 }

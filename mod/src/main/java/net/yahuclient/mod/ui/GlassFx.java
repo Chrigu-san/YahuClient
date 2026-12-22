@@ -5,11 +5,12 @@ import java.util.WeakHashMap;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.yahuclient.mod.winter.Winter;
 
 /**
  * The life of a glass element: it leans back under the cursor (the side the cursor is on goes back, like pressing on a
- * pane that turns about its middle), sways on a soft spring, sinks further while pressed, a glare follows the cursor, and
- * rain runs down it. One state per element, kept as long as the element lives.
+ * pane that turns about its middle), sways on a soft spring, sinks further while pressed, and rain runs down it (in winter
+ * snow lies on it). One state per element, kept as long as the element lives.
  */
 public final class GlassFx {
 	/** Whether elements lean towards the cursor. */
@@ -21,7 +22,6 @@ public final class GlassFx {
 
 	public static final class State {
 		float rx, ry, push, vrx, vry, vpush, hover;
-		float glareX = .5f, glareY = .5f;
 		long last = System.nanoTime();
 		final Rain rain = new Rain();
 
@@ -75,8 +75,6 @@ public final class GlassFx {
 			tryy = (u - .5f) * strength;
 			trx = (.5f - v) * strength * Math.min(2.2f, w / Math.max(1, h)) * .7f;
 			tpush = pressed ? -9 : -5;
-			s.glareX = u;
-			s.glareY = v;
 		}
 		// a soft spring: pulled to its target, slowed by damping, so it settles with a small sway (frame rate independent)
 		float k = 120f, damp = 14f;
@@ -87,7 +85,9 @@ public final class GlassFx {
 		s.ry += s.vry * dt;
 		s.push += s.vpush * dt;
 		s.hover = Theme.approach(s.hover, hot ? 1 : 0, dt, 14);
-		s.rain.update(w, h, s.ry);
+		if (!Winter.on()) {
+			s.rain.update(w, h, s.ry);
+		}
 		Warp.begin(g, x + w / 2f, y + h / 2f, s.rx, s.ry, s.push);
 		return s;
 	}
@@ -96,57 +96,53 @@ public final class GlassFx {
 		Warp.end();
 	}
 
-	/**
-	 * A glass button as in the design: smoky grey glass, the lower half a shade darker, a soft lip of light along the top,
-	 * a bright rim on top fading down the sides, a glare under the cursor, then the rain. Draw the label after it with
-	 * {@link #label}.
-	 */
 	public static void button(GuiGraphicsExtractor g, State s, float x, float y, float w, float h, boolean accent, boolean quiet, float alpha) {
 		button(g, s, x, y, w, h, accent, quiet, alpha, Glass.RADIUS + 1);
 	}
 
-	/** A big pane of dark glass with rain on it (a menu's panel): no glare, a quiet rim. */
+	/** A big slab (a menu's panel): black steel, a light line along the top; rain or, in winter, snow on it. */
 	public static void panel(GuiGraphicsExtractor g, State s, float x, float y, float w, float h, float r, float alpha) {
-		Draw.roundGradient(g, x, y, w, h, r, Theme.alpha(0xB0161922, alpha), Theme.alpha(0xC80C0E14, alpha));
-		Draw.roundGradient(g, x + 1, y + 1, w - 2, Math.min(h * .3f, 26), r, Theme.alpha(0x10D2D8E4, alpha), Theme.alpha(0x00D2D8E4, alpha));
-		s.rain.draw(g, x, y, alpha, r);
-		Draw.outline(g, x, y, w, h, r, Theme.alpha(0x1CC8CEDA, alpha), Theme.alpha(0x40DCE2EC, alpha));
+		Draw.roundGradient(g, x, y, w, h, r, Theme.alpha(0xF0111319, alpha), Theme.alpha(0xF408090C, alpha));
+		if (Winter.on()) {
+			Winter.frost(g, s, x, y, w, h, alpha * .7f, r);
+		} else {
+			s.rain.draw(g, x, y, alpha, r);
+		}
+		Draw.outline(g, x, y, w, h, r, Theme.alpha(0x1AFFFFFF, alpha), Theme.alpha(0x44E4E8F0, alpha));
+		if (Winter.on()) {
+			Winter.icicles(g, s, x + r + 2, y + h, w - 2 * r - 4, alpha);
+			Winter.cap(g, s, x, y, w, h, alpha, 0, r);
+		}
 	}
 
+	/**
+	 * A steel button: a nearly solid slab, darker at the foot, with a light upper edge. Under the mouse a violet bar shoots
+	 * up its left side and the edge takes the accent. Rain runs down it, in winter snow lies on it. The label comes after it
+	 * with {@link #label}.
+	 */
 	public static void button(GuiGraphicsExtractor g, State s, float x, float y, float w, float h, boolean accent, boolean quiet, float alpha, float r) {
-		float hv = s.hover;
-		int top = accent ? Theme.mix(0x5296849C, 0x6C9C88E8, hv) : Theme.mix(0x2EBEC6D4, 0x40C8D0DC, hv);
-		int low = accent ? Theme.mix(0x4A5642B4, 0x605E48C4, hv) : Theme.mix(0x342C303A, 0x40343844, hv);
+		float hv = quiet ? s.hover * .6f : s.hover;
+		int top = accent ? Theme.mix(0xF05B41C4, 0xF07A5CF5, hv) : Theme.mix(0xE61C1F28, 0xF22C2D3D, hv);
+		int low = accent ? Theme.mix(0xF03A2790, 0xF0523AC0, hv) : Theme.mix(0xEC0E1015, 0xF4171724, hv);
 		if (quiet) {
-			top = Theme.alpha(top, .75f);
-			low = Theme.alpha(low, .75f);
+			top = Theme.alpha(top, .8f);
+			low = Theme.alpha(low, .8f);
 		}
-		// body: lighter glass at the top running into a darker bottom, like a thick pane
 		Draw.roundGradient(g, x, y, w, h, r, Theme.alpha(top, alpha), Theme.alpha(low, alpha));
-		// a lip of light just under the top edge
-		Draw.roundGradient(g, x + 1, y + 1, w - 2, Math.min(h * .45f, 14), r, Theme.alpha(0x16D2D8E4, alpha), Theme.alpha(0x00D2D8E4, alpha));
-		// a soft glare under the cursor, kept inside the pane
-		if (hv > .01f) {
-			float[] b = bounds(x, y, w, h);
-			g.enableScissor((int) Math.floor(b[0]), (int) Math.floor(b[1]), (int) Math.ceil(b[2]), (int) Math.ceil(b[3]));
-			Draw.glow(g, x + s.glareX * w, y + s.glareY * h, Math.min(h * 1.1f, w * .5f), Theme.alpha(0xFFD6DCE8, .09f * hv * alpha));
-			g.disableScissor();
+		boolean winter = Winter.on();
+		if (!winter) {
+			s.rain.draw(g, x, y, alpha, r);
 		}
-		// the rain on it
-		s.rain.draw(g, x, y, alpha, r);
-		// the rim: bright along the top, fading down the sides, faint at the bottom
-		Draw.outline(g, x, y, w, h, r, Theme.alpha(Theme.mix(0x1CC8CEDA, 0x40DCE2EC, hv), alpha), Theme.alpha(Theme.mix(0x60DCE2EC, 0x90E6EAF2, hv), alpha));
-	}
-
-	/** Where a rectangle lands under the current warp: x0, y0, x1, y1. */
-	private static float[] bounds(float x, float y, float w, float h) {
-		Warp wp = Warp.current();
-		if (wp == null) {
-			return new float[] {x, y, x + w, y + h};
+		int side = accent ? 0x50C9BBFF : 0x1EFFFFFF, lip = accent ? 0xA0D9CEFF : 0x48E4E8F0;
+		Draw.outline(g, x, y, w, h, r, Theme.alpha(Theme.mix(side, 0x908B6CFF, hv), alpha), Theme.alpha(Theme.mix(lip, 0xF0A892FF, hv), alpha));
+		if (hv > .02f && w > 40) {
+			// from the foot up, below the cut corner
+			float bar = (h - r - 2) * Theme.easeOutCubic(hv);
+			Draw.round(g, x, y + h - bar, 2.5f, bar, 0, Theme.alpha(accent ? 0xFFFFFFFF : Theme.ACCENT, alpha));
 		}
-		float[] a = wp.project(x, y), b = wp.project(x + w, y), c = wp.project(x, y + h), d = wp.project(x + w, y + h);
-		return new float[] {Math.min(Math.min(a[0], b[0]), Math.min(c[0], d[0])), Math.min(Math.min(a[1], b[1]), Math.min(c[1], d[1])),
-			Math.max(Math.max(a[0], b[0]), Math.max(c[0], d[0])), Math.max(Math.max(a[1], b[1]), Math.max(c[1], d[1]))};
+		if (winter) {
+			Winter.cap(g, s, x, y, w, h, alpha, s.hover, r);
+		}
 	}
 
 	/** Draws a label centered on (cx, cy) so it sits on the leaned glass: placed and scaled like the glass there. */

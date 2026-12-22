@@ -183,7 +183,7 @@ void YahuSidebar::tick()
 
     update();
     // the avatar's status dot breathes, so keep a slow heartbeat going while visible
-    if (!moving && !isVisible()) {
+    if (!moving && (!isVisible() || !window()->isActiveWindow())) {
         m_timer.stop();
     } else {
         m_timer.setInterval(moving ? 16 : 66);
@@ -209,19 +209,13 @@ bool YahuSidebar::event(QEvent* event)
         }
         return true;
     }
-    return QWidget::event(event);
-}
-
-void YahuSidebar::changeEvent(QEvent* event)
-{
-    if (event->type() == QEvent::ActivationChange) {
-        if (window()->isActiveWindow()) {
-            ensureTicking();
-        } else {
-            m_timer.stop();
-        }
+    // widgets inside a window are told by these two; ActivationChange only reaches the window itself
+    if (event->type() == QEvent::WindowActivate) {
+        ensureTicking();
+    } else if (event->type() == QEvent::WindowDeactivate) {
+        m_timer.stop();
     }
-    QWidget::changeEvent(event);
+    return QWidget::event(event);
 }
 
 void YahuSidebar::mouseMoveEvent(QMouseEvent* event)
