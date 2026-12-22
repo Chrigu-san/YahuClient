@@ -16,8 +16,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Makes the container panels that are more than a panel with slots (furnace, anvil, enchanting table, creative tabs, ...)
- * fit the glass: {@link #details} takes the panel, the frame and the slots out of the texture, so only what is special
- * about it is left (arrows, pictures, troughs) to lie on our own glass. {@link #dark} only maps the greys to dark ones, for
+ * fit the steel: {@link #details} takes the panel, the frame and the slots out of the texture, so only what is special
+ * about it is left (arrows, pictures, troughs) to lie on our own panel. {@link #dark} only maps the greys to dark ones, for
  * textures that can't be redrawn. Both work on the texture as it is, resource packs included; a panel a resource pack made
  * dark already is left alone.
  */
@@ -36,6 +36,13 @@ public final class ContainerTint {
 
 	private static final Map<String, Optional<Details>> DETAILS = new HashMap<>();
 
+	private static int reloads;
+
+	/** Counts up whenever the details are thrown away. */
+	static int reloads() {
+		return reloads;
+	}
+
 	/** The packs changed: make them again from the new textures. */
 	public static void reload() {
 		var textures = Minecraft.getInstance().getTextureManager();
@@ -47,6 +54,7 @@ public final class ContainerTint {
 		MADE.clear();
 		DETAILS.values().forEach(d -> d.ifPresent(v -> textures.release(v.texture())));
 		DETAILS.clear();
+		reloads++;
 	}
 
 	/** The dark version of a container texture, or null if this is something else or should stay as it is. */
@@ -136,7 +144,7 @@ public final class ContainerTint {
 				continue;  // the anvil's text field, always covered by a sprite
 			}
 			if (parchment(c)) {
-				out[i] = 0x48000000;
+				out[i] = 0x66000000;
 			} else if (!grey(c)) {
 				out[i] = c;
 			} else if (l > 242) {
@@ -171,7 +179,7 @@ public final class ContainerTint {
 			out[i] = 0;
 			neighbours(open, i, w, h);
 		}
-		// large grey surfaces (scroll troughs, the villager's list) are sunk into the glass instead of shining
+		// large grey surfaces (scroll troughs, the villager's list) are sunk into the steel instead of shining
 		boolean[] done = new boolean[px.length];
 		for (int i = 0; i < px.length; i++) {
 			if (!done[i] && slotGrey(px[i])) {
@@ -179,7 +187,7 @@ public final class ContainerTint {
 				int[] b = bounds(part, w);
 				int bw = b[2] - b[0] + 1, bh = b[3] - b[1] + 1;
 				if (Math.max(bw, bh) > 26 * k && part.size() > bw * bh * 0.9f) {
-					part.forEach(p -> out[p] = 0x48000000);
+					part.forEach(p -> out[p] = 0x66000000);
 				}
 			}
 		}

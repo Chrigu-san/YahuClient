@@ -21,6 +21,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.yahuclient.mod.keys.KeyShare;
 import net.yahuclient.mod.ui.Draw;
 import net.yahuclient.mod.ui.Look;
+import net.yahuclient.mod.ui.Steel;
 import net.yahuclient.mod.ui.Theme;
 
 /**
@@ -61,7 +62,8 @@ public abstract class KeyEntryMixin extends KeyBindsList.Entry {
 	@Inject(method = "extractContent", at = @At("HEAD"))
 	private void yahu$hover(GuiGraphicsExtractor g, int mouseX, int mouseY, boolean hovered, float a, CallbackInfo ci) {
 		if (hovered && Look.on()) {
-			Draw.round(g, getX() - 2, getY(), getWidth() + 4, getHeight(), 4, 0x12FFFFFF);
+			Draw.round(g, getX() - 2, getY(), getWidth() + 4, getHeight(), 3, 0x14D2D8E6);
+			Steel.bar(g, getX() - 2, getY() + 4, 1.34f, getHeight() - 8, 0.8f);
 		}
 	}
 

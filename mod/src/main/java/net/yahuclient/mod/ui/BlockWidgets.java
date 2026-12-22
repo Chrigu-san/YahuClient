@@ -7,8 +7,8 @@ import java.util.WeakHashMap;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * Minecraft's own buttons, sliders and menu backgrounds in the dark Yahu look: rounded dark buttons with a thin border that
- * lights up in the accent on hover, slim sliders with a round knob. The mixins in net.yahuclient.mod.mixin call these in
+ * Minecraft's own buttons, sliders and menu backgrounds in the dark Yahu look: glass buttons, sunk slider tracks with a
+ * steel handle, square switches. The mixins in net.yahuclient.mod.mixin call these in
  * place of the vanilla sprites; the text on top stays vanilla's.
  */
 public final class BlockWidgets {
@@ -27,25 +27,29 @@ public final class BlockWidgets {
 		Glass.tinted(g, x, y, w, h, hot, alpha);
 	}
 
-	/** A slider: a glass button, a brighter frost up to the value. */
-	public static void sliderTrack(GuiGraphicsExtractor g, int x, int y, int w, int h, double value, boolean active, float alpha) {
-		Glass.button(g, x, y, w, h, active, false, alpha);
-		if (active) {
-			float t = (float) Math.max(0, Math.min(1, value));
-			float end = 4 + (w - 8) * t;
-			Draw.round(g, x, y, Math.max(12, end), h, 6, Theme.alpha(0x1AFFFFFF, alpha));
-		}
-	}
-
-	/** The slider's line along the bottom, inside the glass and under the label: filled up to the value, a round knob on it. */
+	/** The slider's track along the bottom, sunk in under the label: violet up to the value, a small steel handle on it. */
 	public static void sliderLine(GuiGraphicsExtractor g, int x, int y, int w, int h, double value, boolean active, boolean hot, float alpha) {
 		float t = (float) Math.max(0, Math.min(1, value));
-		float x0 = x + 7, x1 = x + w - 7, cy = y + h - 4f, kx = x0 + (x1 - x0) * t;
-		Draw.pill(g, x0, cy - 0.75f, x1 - x0, 1.5f, Theme.alpha(0x30FFFFFF, alpha));
+		float x0 = x + 9, x1 = x + w - 9, top = y + h - 5, kx = x0 + (x1 - x0) * t;
+		Draw.round(g, x0, top, x1 - x0, 2, 0, Theme.alpha(0xE0040507, alpha));
+		Draw.hairline(g, x0, x1, top + 2, Theme.alpha(0x30C8CEDC, alpha));
 		if (kx - x0 > 1) {
-			Draw.pill(g, x0, cy - 0.75f, kx - x0, 1.5f, Theme.alpha(active ? Theme.ACCENT_HI : Theme.FAINT, alpha));
+			Steel.bar(g, x0, top, kx - x0, 2, active ? Theme.ACCENT : Theme.FAINT, active ? alpha : 0.6f * alpha);
 		}
-		Draw.circle(g, kx, cy, hot && active ? 3f : 2.4f, Theme.alpha(active ? 0xFFFFFFFF : 0xFF9AA0AC, alpha));
+		// it ends just under the label (AbstractSliderButtonMixin moves that up a little)
+		Steel.box(g, !active ? SteelPaint.Kind.HANDLE_OFF : hot ? SteelPaint.Kind.HANDLE_HOT : SteelPaint.Kind.HANDLE, kx - 2.5f, y + h - 7.5f, 5, 7, alpha);
+	}
+
+	/** A switch, 22 by 11: a square knob in a sunk track that fills with violet, t from off (0) to on (1). */
+	public static void toggle(GuiGraphicsExtractor g, float x, float y, float t, float hover) {
+		float slide = Theme.easeOutCubic(Math.max(0, Math.min(1, t)));
+		float knob = x + 1.5f + 11 * slide;
+		Steel.box(g, SteelPaint.Kind.FIELD, x, y, 22, 11, 2, 0xFFFFFFFF);
+		if (slide > 0.01f) {
+			// up to the knob's far side, so the end of it is never seen
+			Steel.box(g, SteelPaint.Kind.KEY_ON, x + 1, y + 1, knob + 8 - x - 0.5f, 9, 1, Theme.alpha(0xFFFFFFFF, slide));
+		}
+		Steel.box(g, hover > 0.5f || slide > 0.5f ? SteelPaint.Kind.HANDLE_HOT : SteelPaint.Kind.HANDLE, knob, y + 1.5f, 8, 8);
 	}
 
 	/** The menu background outside a world. */

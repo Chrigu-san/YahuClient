@@ -10,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.tabs.MenuTabBar;
 import net.yahuclient.mod.ui.Look;
 
-/** The chosen tab is a frosted pill (ModernSprites), so it needs no underline as well. */
+/** The chosen tab is a lit steel plate with a violet bar (ModernSprites), so it needs no underline as well. */
 @Mixin(MenuTabBar.MenuTabButton.class)
 public abstract class MenuTabButtonMixin {
 	@Inject(method = "renderFocusUnderline", at = @At("HEAD"), cancellable = true)

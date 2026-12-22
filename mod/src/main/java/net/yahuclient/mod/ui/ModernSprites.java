@@ -2,8 +2,10 @@ package net.yahuclient.mod.ui;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
+import net.yahuclient.mod.inventory.InventoryLook;
+import net.yahuclient.mod.ui.SteelPaint.Kind;
 
-/** The dark Yahu versions of Minecraft's widget sprites (see GuiGraphicsExtractorMixin). */
+/** The dark steel versions of Minecraft's widget sprites (see GuiGraphicsExtractorMixin, Steel). */
 public final class ModernSprites {
 	private ModernSprites() {
 	}
@@ -13,7 +15,7 @@ public final class ModernSprites {
 		if ("minecraft".equals(sprite.getNamespace()) && inventorySprite(g, sprite.getPath(), x, y)) {
 			return true;
 		}
-		if ("minecraft".equals(sprite.getNamespace()) && net.yahuclient.mod.inventory.InventoryLook.containersOn()
+		if ("minecraft".equals(sprite.getNamespace()) && InventoryLook.containersOn()
 				&& containerSprite(g, sprite.getPath(), x, y, w, h)) {
 			return true;
 		}
@@ -28,34 +30,31 @@ public final class ModernSprites {
 		switch (name) {
 			case "button", "button_highlighted", "button_disabled" ->
 				BlockWidgets.button(g, x, y, w, h, !name.endsWith("disabled"), name.endsWith("highlighted"), alpha);
-			case "text_field", "text_field_highlighted" -> {
-				boolean focused = name.endsWith("highlighted");
-				// a darker pane, its edge lights up while typing
-				Glass.pane(g, x, y, w, h, 5, Glass.FILL_DARK, focused ? 0xB0FFFFFF : Glass.EDGE, alpha);
-			}
+			case "text_field", "text_field_highlighted" -> Steel.field(g, x, y, w, h, name.endsWith("highlighted"), alpha);
 			case "checkbox", "checkbox_highlighted", "checkbox_selected", "checkbox_selected_highlighted" -> {
 				boolean on = name.contains("selected");
 				boolean hot = name.endsWith("highlighted");
+				Steel.box(g, Kind.FIELD, x, y, w, h, 2, Theme.alpha(0xFFFFFFFF, alpha));
 				if (on) {
-					Draw.round(g, x, y, w, h, 4, Theme.alpha(hot ? 0xFFFFFFFF : 0xE6FFFFFF, alpha));
-					check(g, x, y, w, h, Theme.alpha(0xFF1B1D26, alpha));
-				} else {
-					Glass.pane(g, x, y, w, h, 4, hot ? Glass.FILL_HOT : Glass.FILL, hot ? Glass.EDGE_HOT : Glass.EDGE, alpha);
+					Steel.box(g, hot ? Kind.KEY_ON_HOT : Kind.KEY_ON, x + 2, y + 2, w - 4, h - 4, 1, Theme.alpha(0xFFFFFFFF, alpha));
+					check(g, x, y, w, h, Theme.alpha(0xFFFFFFFF, alpha));
+				} else if (hot) {
+					Steel.box(g, Kind.RING, x, y, w, h, 2, Theme.alpha(Theme.ACCENT_HI, alpha));
 				}
 			}
-			case "scroller" -> Draw.pill(g, x + w / 2f - 1.5f, y, 3, h, Theme.alpha(0x80FFFFFF, alpha));
-			case "scroller_background" -> Draw.pill(g, x + w / 2f - 1.5f, y, 3, h, Theme.alpha(0x14FFFFFF, alpha));
+			case "scroller" -> Steel.box(g, Kind.HANDLE, x + w / 2f - 2, y, 4, h, alpha);
+			case "scroller_background" -> Steel.box(g, Kind.FIELD, x + w / 2f - 2, y, 4, h, 1, Theme.alpha(0xFFFFFFFF, 0.7f * alpha));
 			case "tab", "tab_highlighted", "tab_selected", "tab_selected_highlighted" -> {
-				// the chosen tab is a frosted pill, the others only frost under the mouse
+				// plates standing on the line under them, their lower frame hidden behind it; the chosen one is higher and lit
 				boolean selected = name.startsWith("tab_selected");
 				boolean hot = name.endsWith("highlighted");
-				// around the label, which Minecraft writes a little higher on the chosen tab
-				if (selected) {
-					Glass.pane(g, x + 3, y + 3, w - 6, h - 6, 4, Glass.FILL_HOT, hot ? Glass.EDGE_HOT : 0x50FFFFFF, alpha);
-				} else if (hot) {
-					Glass.pane(g, x + 3, y + 4.5f, w - 6, h - 6, 4, Glass.FILL_DIM, Glass.EDGE, alpha);
+				int top = selected ? y + 1 : y + 4;
+				g.enableScissor(x, y, x + w, y + h);
+				Steel.box(g, selected ? Kind.TAB_ON : Kind.TAB, x + 1, top, w - 2, y + h + 4 - top, alpha);
+				g.disableScissor();
+				if (selected || hot) {
+					Steel.bar(g, x + 6, top, w - 12, 1.34f, selected ? alpha : 0.45f * alpha);
 				}
-				Draw.hairline(g, x, x + w, y + h - 1, Theme.alpha(Theme.BORDER, alpha));
 			}
 			default -> {
 				return false;
@@ -64,40 +63,28 @@ public final class ModernSprites {
 		return true;
 	}
 
-	/** Things that float over everything: windows, toasts and tooltips, as dark glass; false for other sprites. */
+	/** Things that float over everything: windows, toasts and tooltips, as steel plates; false for other sprites. */
 	private static boolean floating(GuiGraphicsExtractor g, String path, int x, int y, int w, int h) {
-		if (path.startsWith("advancements/tab_")) {
-			// 4 pixels of each tab reach under the window; the chosen one is brighter and touches it
-			boolean chosen = path.endsWith("selected");
-			float in = chosen ? 0 : 3;
-			float left = path.contains("tab_right") ? 4 : path.contains("tab_left") ? in : 1, right = path.contains("tab_left") ? 4 : path.contains("tab_right") ? in : 1;
-			float top = path.contains("tab_below") ? 4 : path.contains("tab_above") ? in : 1, bottom = path.contains("tab_above") ? 4 : path.contains("tab_below") ? in : 1;
-			Glass.pane(g, x + left, y + top, w - left - right, h - top - bottom, 4, chosen ? 0xF03A4254 : 0xD0161922, chosen ? 0x80FFFFFF : 0x28FFFFFF, 1f);
-			return true;
+		if (path.startsWith("advancements/")) {
+			return advancement(g, path, x, y, w, h);
 		}
 		switch (path) {
 			// the friends and social windows and the popups
-			case "friends/background", "friends/background_dark", "popup/background", "social_interactions/background" -> {
-				Draw.shadow(g, x, y, w, h, 7, 0.8f);
-				Glass.pane(g, x, y, w, h, 7, 0xF2141720, 0x34FFFFFF, 1f);
-			}
-			case "friends/button", "friends/button_highlighted", "friends/button_disabled" -> {
-				boolean chosen = !path.endsWith("disabled"), hot = path.endsWith("highlighted");
-				Glass.pane(g, x + 1, y + 1, w - 2, h - 2, 5, chosen ? 0xF03A4254 : 0xE0161922, hot ? 0x90FFFFFF : chosen ? 0x60FFFFFF : 0x28FFFFFF, 1f);
-			}
-			case "friends/toast_background" -> {
-				Draw.shadow(g, x + 2, y + 2, w - 4, h - 4, 5, 0.7f);
-				Glass.pane(g, x + 2, y + 2, w - 4, h - 4, 5, 0xF0161922, 0x30FFFFFF, 1f);
-			}
+			case "popup/background" -> Steel.popup(g, x, y, w, h);
+			// their tabs stand on the upper edge and carry the violet
+			case "friends/background", "friends/background_dark", "social_interactions/background" -> Steel.box(g, Kind.WINDOW, x, y, w, h);
+			case "friends/list_separator_top" -> Steel.groove(g, x, x + w, y);
+			case "friends/button", "friends/button_highlighted", "friends/button_disabled" ->
+				Steel.button(g, x + 1, y + 1, w - 2, h - 2, !path.endsWith("disabled"), false, path.endsWith("highlighted"), 1f);
+			case "friends/toast_background" -> Steel.box(g, Kind.TIP, x + 2, y + 2, w - 4, h - 4);
 			case "toast/recipe", "toast/advancement", "toast/system", "toast/tutorial", "toast/now_playing" -> {
-				Draw.shadow(g, x + 2, y + 2, w - 4, h - 4, 5, 0.7f);
-				Glass.pane(g, x + 2, y + 2, w - 4, h - 4, 5, 0xF0161922, 0x30FFFFFF, 1f);
-				Draw.pill(g, x + 4.5f, y + 8, 1.5f, h - 16, Theme.ACCENT);
+				Steel.box(g, Kind.TIP, x + 2, y + 2, w - 4, h - 4);
+				Steel.bar(g, x + 2, y + 8, 2, h - 16, 1f);
 			}
 			// the sprite has 9 pixels of margin around the box
 			case "tooltip/background" -> {
-				Draw.shadow(g, x + 9, y + 9, w - 18, h - 18, 4, 0.6f);
-				Glass.pane(g, x + 9, y + 9, w - 18, h - 18, 4, 0xF412151D, 0x34FFFFFF, 1f);
+				Steel.box(g, Kind.TIP, x + 9, y + 9, w - 18, h - 18);
+				Steel.bar(g, x + 13, y + 9, Math.min(10, (w - 18) / 3f), 1, 1f);
 			}
 			case "tooltip/frame" -> {
 			}
@@ -108,7 +95,57 @@ public final class ModernSprites {
 		return true;
 	}
 
-	/** The advancements window: a glass frame around the tree, which is already drawn inside it; false for other textures. */
+	/** The advancements screen: its tabs, the frames around the icons and the boxes under the names. Violet is done. */
+	private static boolean advancement(GuiGraphicsExtractor g, String path, int x, int y, int w, int h) {
+		if (path.startsWith("advancements/tab_")) {
+			// 4 pixels of each tab reach under the window; the chosen one is brighter and touches it
+			boolean chosen = path.endsWith("selected");
+			float in = chosen ? 0 : 3;
+			boolean above = path.contains("tab_above"), below = path.contains("tab_below"), before = path.contains("tab_left"), after = path.contains("tab_right");
+			float left = after ? 4 : before ? in : 1, right = before ? 4 : after ? in : 1;
+			float top = below ? 4 : above ? in : 1, bottom = above ? 4 : below ? in : 1;
+			Steel.box(g, chosen ? Kind.TAB_ON : Kind.TAB, x + left, y + top, w - left - right, h - top - bottom);
+			if (chosen) {
+				// the bar on the side away from the window
+				if (above || below) {
+					Steel.bar(g, x + 7, above ? y : y + h - 1.34f, w - 14, 1.34f, 1f);
+				} else {
+					Steel.bar(g, before ? x : x + w - 1.34f, y + 7, 1.34f, h - 14, 1f);
+				}
+			}
+			return true;
+		}
+		Kind kind = switch (path) {
+			case "advancements/task_frame_obtained" -> Kind.TASK_DONE;
+			case "advancements/task_frame_unobtained" -> Kind.TASK;
+			case "advancements/goal_frame_obtained" -> Kind.GOAL_DONE;
+			case "advancements/goal_frame_unobtained" -> Kind.GOAL;
+			case "advancements/challenge_frame_obtained" -> Kind.CHALLENGE_DONE;
+			case "advancements/challenge_frame_unobtained" -> Kind.CHALLENGE;
+			case "advancements/box_obtained" -> Kind.TASK_DONE;
+			case "advancements/box_unobtained" -> Kind.TASK;
+			case "advancements/title_box" -> Kind.TIP;
+			default -> null;
+		};
+		if (kind == null) {
+			return false;
+		}
+		Steel.box(g, kind, x, y, w, h);
+		return true;
+	}
+
+	/** A piece cut out of a sprite: the name box of an advancement that is partly done comes in two. */
+	public static boolean drawPart(GuiGraphicsExtractor g, Identifier sprite, int spriteWidth, int spriteHeight, int u, int v, int x, int y, int w, int h) {
+		if (!Look.on() || !"minecraft".equals(sprite.getNamespace()) || !sprite.getPath().startsWith("advancements/box_")) {
+			return false;
+		}
+		g.enableScissor(x, y, x + w, y + h);
+		advancement(g, sprite.getPath(), x - u, y - v, spriteWidth, spriteHeight);
+		g.disableScissor();
+		return true;
+	}
+
+	/** The advancements window: a steel frame around the tree, which is already drawn inside it; false for other textures. */
 	public static boolean window(GuiGraphicsExtractor g, Identifier texture, int x, int y, int w, int h) {
 		if (!Look.on() || !texture.getPath().equals("textures/gui/advancements/window.png") || w != 252 || h != 140) {
 			return false;
@@ -122,79 +159,94 @@ public final class ModernSprites {
 		int[][] sides = {{0, 0, w, 18}, {0, h - 9, w, h}, {0, 18, 9, h - 9}, {w - 9, 18, w, h - 9}};
 		for (int[] s : sides) {
 			g.enableScissor(x + s[0], y + s[1], x + s[2], y + s[3]);
-			Draw.roundGradient(g, x, y, w, h, 6, 0xF6262B38, 0xF6141720);
+			Steel.box(g, Kind.WINDOW, x, y, w, h);
 			g.disableScissor();
 		}
-		Draw.outline(g, x, y, w, h, 6, 0x24FFFFFF, 0x50FFFFFF);
-		Draw.outline(g, x + 9, y + 18, w - 18, h - 27, 0, 0x30FFFFFF);
+		// the tree lies sunk in the frame: a dark line around it and light on the lower lip
+		Draw.outline(g, x + 9, y + 18, w - 18, h - 27, 0, 0xFF020203);
+		Draw.outline(g, x + 8.67f, y + 17.67f, w - 17.34f, h - 26.34f, 0, 0x30C8CEDC, 0x18C8CEDC);
+		Steel.bar(g, x + 3, y + 5.67f, 2, 8.33f, 1f);
 		TextTint.nextTitle = true;
 	}
 
-	/** Sprites inside containers that match Minecraft's light panels, as glass; false for other sprites. */
+	/** Sprites inside containers that match Minecraft's light panels, as steel; false for other sprites. */
 	private static boolean containerSprite(GuiGraphicsExtractor g, String path, int x, int y, int w, int h) {
 		boolean hot = path.endsWith("highlighted"), chosen = path.contains("selected") && !path.contains("unselected");
 		if (path.startsWith("container/creative_inventory/tab_")) {
 			// tabs reach under the panel on their inner side; the chosen one is brighter and touches it
 			boolean top = path.contains("tab_top");
-			float inset = chosen ? 1 : 4;
-			float ty = top ? y + inset : y + 3, th = h - 4 - inset;
-			Glass.pane(g, x + 1, ty, w - 2, th, 4, chosen ? 0xE03A4254 : 0xC0161922, chosen ? 0x80FFFFFF : 0x28FFFFFF, 1f);
+			float inset = chosen ? 0 : 4;
+			float ty = top ? y + inset : y + 4, th = h - 4 - inset;
+			Steel.box(g, chosen ? Kind.TAB_ON : Kind.TAB, x + 1, ty, w - 2, th);
+			if (chosen) {
+				Steel.bar(g, x + 7, top ? ty : ty + th - 1.34f, w - 14, 1.34f, 1f);
+			}
 			return true;
 		}
 		if (path.startsWith("container/") && path.contains("/scroller")) {
-			boolean off = path.endsWith("disabled");
-			Draw.pill(g, x + w / 2f - 2, y, 4, h, off ? 0x30FFFFFF : 0xB0FFFFFF);
+			float in = w > 8 ? 1 : 0.5f;
+			Steel.box(g, path.endsWith("disabled") ? Kind.HANDLE_OFF : Kind.HANDLE, x + in, y, w - 2 * in, h);
 			return true;
 		}
 		if (path.startsWith("container/stonecutter/recipe") || path.startsWith("container/loom/pattern") || path.startsWith("container/beacon/button")) {
-			net.yahuclient.mod.inventory.InventoryLook.smallButton(g, x, y, w, h, chosen, hot);
+			InventoryLook.smallButton(g, x, y, w, h, chosen, hot);
 			return true;
 		}
 		if (path.equals("container/slot")) {
-			net.yahuclient.mod.inventory.InventoryLook.slot(g, x, y, w);
+			InventoryLook.slot(g, x, y, w);
 			return true;
 		}
 		if (path.equals("container/crafter/disabled_slot")) {
-			Glass.pane(g, x, y, w, h, 3, 0x90060709, 0x18FFFFFF, 1f);
+			Steel.box(g, Kind.WELL_BAD, x, y, w, h);
 			return true;
 		}
 		if (path.startsWith("container/enchanting_table/enchantment_slot")) {
-			boolean off = path.endsWith("disabled");
-			Glass.pane(g, x + 0.5f, y + 0.5f, w - 1, h - 1, 3, off ? 0x40080A10 : hot ? 0x70806AD8 : 0x2CFFFFFF, off ? 0x14FFFFFF : hot ? 0xB0C6B8FF : 0x38FFFFFF, 1f);
+			// a row lights up violet under the mouse
+			Steel.button(g, x, y, w, h, !path.endsWith("disabled"), hot, false, 1f);
 			return true;
 		}
 		if (path.startsWith("container/anvil/text_field")) {
-			boolean off = path.endsWith("disabled");
-			Glass.pane(g, x, y, w, h, 3, off ? 0x40080A10 : 0x80080A10, off ? 0x18FFFFFF : 0x60FFFFFF, 1f);
+			Steel.field(g, x, y, w, h, false, path.endsWith("disabled") ? 0.55f : 1f);
 			return true;
 		}
 		if (path.startsWith("recipe_book/filter") || path.startsWith("recipe_book/furnace_filter")) {
 			// violet while only what can be made is shown
-			net.yahuclient.mod.inventory.InventoryLook.smallButton(g, x, y, w, h, path.contains("enabled"), hot);
-			var item = path.contains("furnace") ? net.minecraft.world.item.Items.FURNACE : net.minecraft.world.item.Items.CRAFTING_TABLE;
-			g.item(new net.minecraft.world.item.ItemStack(item), x + (w - 16) / 2, y + (h - 16) / 2);
+			InventoryLook.smallButton(g, x, y, w, h, path.contains("enabled"), hot);
+			g.item(path.contains("furnace") ? InventoryLook.Icons.FURNACE : InventoryLook.Icons.CRAFTING, x + (w - 16) / 2, y + (h - 16) / 2);
 			return true;
 		}
 		if (path.equals("recipe_book/overlay_recipe")) {
-			Glass.pane(g, x, y, w, h, 4, 0xF0161922, 0x40FFFFFF, 1f);
+			Steel.box(g, Kind.TIP, x, y, w, h);
+			return true;
+		}
+		if (path.startsWith("recipe_book/crafting_overlay") || path.startsWith("recipe_book/furnace_overlay")) {
+			// one way to make it, in the list that opens on a right click; red when something is missing
+			boolean can = !path.contains("disabled");
+			Steel.box(g, !can ? Kind.WELL_BAD : hot ? Kind.KEY_HOT : Kind.KEY, x, y, w, h);
+			if (hot && !can) {
+				Steel.box(g, Kind.RING, x, y, w, h, 2, 0xC0FF5C7A);
+			}
 			return true;
 		}
 		if (path.startsWith("container/inventory/effect_background")) {
-			Glass.pane(g, x, y, w, h, 4, 0xD0161922, 0x30FFFFFF, 1f);
+			Steel.box(g, Kind.TIP, x, y, w, h);
 			return true;
 		}
 		if (path.equals("recipe_book/button") || path.equals("recipe_book/button_highlighted")) {
-			net.yahuclient.mod.inventory.InventoryLook.smallButton(g, x, y, w, h, false, hot);
-			g.item(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.KNOWLEDGE_BOOK), x + (w - 16) / 2, y + (h - 16) / 2);
+			InventoryLook.smallButton(g, x, y, w, h, false, hot);
+			g.item(InventoryLook.Icons.RECIPES, x + (w - 16) / 2, y + (h - 16) / 2);
 			return true;
 		}
 		if (path.startsWith("recipe_book/slot_")) {
-			boolean can = !path.contains("uncraftable");
-			Glass.pane(g, x + 1, y + 1, w - 2, h - 2, 3, can ? 0x30FFFFFF : 0x40C03048, can ? 0x38FFFFFF : 0x60FF5C7A, 1f);
+			Steel.box(g, path.contains("uncraftable") ? Kind.WELL_BAD : Kind.WELL, x, y, w, h);
 			return true;
 		}
 		if (path.startsWith("recipe_book/tab")) {
-			Glass.pane(g, x + 1, y + 1, w - 2, h - 2, 4, chosen ? 0xE03A4254 : 0xC0161922, chosen ? 0x80FFFFFF : 0x28FFFFFF, 1f);
+			// the last 5 pixels lie on the book; the chosen tab sits 2 further left and still touches it
+			Steel.box(g, chosen ? Kind.TAB_ON : Kind.TAB, x + 1, y + 1, w - (chosen ? 4 : 6), h - 2);
+			if (chosen) {
+				Steel.bar(g, x + 1, y + 7, 1.34f, h - 14, 1f);
+			}
 			return true;
 		}
 		return false;
@@ -204,34 +256,34 @@ public final class ModernSprites {
 	private static boolean inventorySprite(GuiGraphicsExtractor g, String path, int x, int y) {
 		switch (path) {
 			case "hud/hotbar" -> {
-				if (!net.yahuclient.mod.inventory.InventoryLook.hotbarOn()) {
+				if (!InventoryLook.hotbarOn()) {
 					return false;
 				}
-				net.yahuclient.mod.inventory.InventoryLook.hotbar(g, x, y);
+				InventoryLook.hotbar(g, x, y);
 			}
 			case "hud/hotbar_selection" -> {
-				if (!net.yahuclient.mod.inventory.InventoryLook.hotbarOn()) {
+				if (!InventoryLook.hotbarOn()) {
 					return false;
 				}
-				net.yahuclient.mod.inventory.InventoryLook.hotbarSelection(g, x, y);
+				InventoryLook.hotbarSelection(g, x, y);
 			}
 			case "hud/hotbar_offhand_left", "hud/hotbar_offhand_right" -> {
-				if (!net.yahuclient.mod.inventory.InventoryLook.hotbarOn()) {
+				if (!InventoryLook.hotbarOn()) {
 					return false;
 				}
-				net.yahuclient.mod.inventory.InventoryLook.offhand(g, x, y, path.endsWith("left"));
+				InventoryLook.offhand(g, x, y, path.endsWith("left"));
 			}
 			case "container/slot_highlight_back" -> {
-				if (!net.yahuclient.mod.inventory.InventoryLook.containersOn()) {
+				if (!InventoryLook.containersOn()) {
 					return false;
 				}
-				net.yahuclient.mod.inventory.InventoryLook.highlightBack(g, x, y);
+				InventoryLook.highlightBack(g, x, y);
 			}
 			case "container/slot_highlight_front" -> {
-				if (!net.yahuclient.mod.inventory.InventoryLook.containersOn()) {
+				if (!InventoryLook.containersOn()) {
 					return false;
 				}
-				net.yahuclient.mod.inventory.InventoryLook.highlightFront(g, x, y);
+				InventoryLook.highlightFront(g, x, y);
 			}
 			default -> {
 				return false;
