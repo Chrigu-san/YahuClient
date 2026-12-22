@@ -12,7 +12,7 @@ import java.nio.file.StandardCopyOption;
 
 /** Everything the Yahu mods remember, saved as config/yahu.json in the instance. Missing fields keep their defaults. */
 public final class YahuConfig {
-	public int version = 3;
+	public int version = 4;
 	public Crosshair crosshair = new Crosshair();
 	public Lyrics lyrics = new Lyrics();
 	public Skybox skybox = new Skybox();
@@ -85,6 +85,7 @@ public final class YahuConfig {
 		public boolean glass = true;        // the glass look with rain and leaning
 		public int rain = 2;                // 0 none, 1 light, 2 strong
 		public boolean tilt = true;         // buttons lean towards the cursor
+		public Season winter = Season.AUTO; // snow, frost and lights on the menus
 		public boolean showRealms = false;  // Realms button on the title screen
 		public boolean classicPanorama = true;  // the 1.18 panorama in black and white behind the menus
 	}
@@ -98,7 +99,7 @@ public final class YahuConfig {
 		public int roundness = 3;       // corner radius of the slots, in GUI pixels
 		public boolean hotbar = true;
 		public boolean containers = true;
-		public boolean smoothCounts = true;  // stack numbers in the Yahu font instead of Minecraft's pixels
+		public boolean smoothCounts = false;  // stack numbers in the Yahu font; off: Minecraft's own
 	}
 
 	public static final class Skybox {
@@ -237,12 +238,18 @@ public final class YahuConfig {
 		if (menu == null) {
 			menu = new Menu();
 		}
+		if (menu.winter == null) {
+			menu.winter = Season.AUTO;
+		}
+		if (version < 4) {
+			inventory.smoothCounts = false;  // Minecraft's own numbers are the default again
+		}
 		if (hud == null) {
 			hud = new Hud();
 		}
 		if (version < 3 && hud.keys != null && hud.keys.x == 8 && hud.keys.y == KEYS_Y_OLD) {
 			hud.keys.y = KEYS_Y;  // never moved by the player
 		}
-		version = 3;
+		version = 4;
 	}
 }

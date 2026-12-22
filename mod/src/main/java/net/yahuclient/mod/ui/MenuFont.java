@@ -14,12 +14,13 @@ import net.yahuclient.mod.mixin.StyleAccessor;
 public final class MenuFont {
 	private static int depth;
 	private static boolean shadow;
+	private static int paused;
 
 	private MenuFont() {
 	}
 
 	public static boolean active() {
-		return depth > 0;
+		return depth > 0 && paused == 0;
 	}
 
 	public static void begin() {
@@ -28,6 +29,15 @@ public final class MenuFont {
 
 	public static void end() {
 		depth = Math.max(0, depth - 1);
+	}
+
+	/** Minecraft's own font until {@link #resume()}, also inside a menu: stack numbers. */
+	public static void pause() {
+		paused++;
+	}
+
+	public static void resume() {
+		paused = Math.max(0, paused - 1);
 	}
 
 	/** Draws text that keeps its shadow in a menu too (it is dropped otherwise, see GuiTextRenderStateMixin). */

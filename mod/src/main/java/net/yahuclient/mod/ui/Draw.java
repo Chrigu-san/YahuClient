@@ -7,8 +7,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Shapes for the Yahu UI, drawn in real screen pixels rather than GUI pixels (one GUI pixel is 2 to 4 screen pixels): edges
- * land on exact pixels, outlines are one screen pixel thin and round corners use a disk made for exactly their size, so
- * nothing looks stepped or blurry at any GUI scale. Positions and sizes are still given in GUI units.
+ * land on exact pixels, outlines are one screen pixel thin, and boxes have hard cut corners (top left and bottom right)
+ * made for exactly their size, so nothing looks stepped or blurry at any GUI scale. Positions and sizes are still given in GUI units.
  */
 public final class Draw {
 	private Draw() {
@@ -36,7 +36,7 @@ public final class Draw {
 		g.pose().popMatrix();
 	}
 
-	/** A filled rounded rectangle. */
+	/** A filled box, its top left and bottom right corner cut off by this much. */
 	public static void round(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius, int color) {
 		if (w <= 0 || h <= 0 || (color >>> 24) == 0) {
 			return;
@@ -54,7 +54,7 @@ public final class Draw {
 			g.fill(x0 + r, y0, x1 - r, y1, color);
 			g.fill(x0, y0 + r, x0 + r, y1 - r, color);
 			g.fill(x1 - r, y0 + r, x1, y1 - r, color);
-			Identifier disk = Tex.disk(2 * r);
+			Identifier disk = Tex.cut(2 * r);
 			quarter(g, disk, x0, y0, r, 0, 0, color);
 			quarter(g, disk, x1 - r, y0, r, r, 0, color);
 			quarter(g, disk, x0, y1 - r, r, 0, r, color);
@@ -63,7 +63,7 @@ public final class Draw {
 		end(g);
 	}
 
-	/** A filled rounded rectangle whose color runs from top to bottom. */
+	/** A filled box with cut corners whose color runs from top to bottom. */
 	public static void roundGradient(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius, int top, int bottom) {
 		if (w <= 0 || h <= 0) {
 			return;
@@ -81,7 +81,7 @@ public final class Draw {
 		if (r > 0) {
 			g.fillGradient(x0, y0 + r, x0 + r, y1 - r, at.applyAsInt(y0 + r), at.applyAsInt(y1 - r));
 			g.fillGradient(x1 - r, y0 + r, x1, y1 - r, at.applyAsInt(y0 + r), at.applyAsInt(y1 - r));
-			Identifier disk = Tex.disk(2 * r);
+			Identifier disk = Tex.cut(2 * r);
 			quarter(g, disk, x0, y0, r, 0, 0, at.applyAsInt(y0 + r / 2));
 			quarter(g, disk, x1 - r, y0, r, r, 0, at.applyAsInt(y0 + r / 2));
 			quarter(g, disk, x0, y1 - r, r, 0, r, at.applyAsInt(y1 - r / 2));
@@ -102,7 +102,7 @@ public final class Draw {
 			wp.quad(g, x, y + r, x + r, y + h - r, at.apply(y + r), at.apply(y + h - r));
 			wp.quad(g, x + w - r, y + r, x + w, y + h - r, at.apply(y + r), at.apply(y + h - r));
 			int d = Math.max(2, Math.round(2 * r * s));
-			Identifier disk = Tex.disk(d);
+			Identifier disk = Tex.cut(d);
 			wp.texture(g, disk, x, y, x + r, y + r, 0, 0, .5f, .5f, at.apply(y + r / 2));
 			wp.texture(g, disk, x + w - r, y, x + w, y + r, .5f, 0, 1, .5f, at.apply(y + r / 2));
 			wp.texture(g, disk, x, y + h - r, x + r, y + h, 0, .5f, .5f, 1, at.apply(y + h - r / 2));
@@ -121,7 +121,7 @@ public final class Draw {
 		wp.quad(g, x + w - px, y + Math.max(r, px), x + w, y + h - Math.max(r, px), top, color);
 		if (r > 0) {
 			int d = Math.max(2, Math.round(2 * r * s));
-			Identifier ring = Tex.ring(d);
+			Identifier ring = Tex.cutRing(d);
 			wp.texture(g, ring, x, y, x + r, y + r, 0, 0, .5f, .5f, top);
 			wp.texture(g, ring, x + w - r, y, x + w, y + r, .5f, 0, 1, .5f, top);
 			wp.texture(g, ring, x, y + h - r, x + r, y + h, 0, .5f, .5f, 1, color);
@@ -155,7 +155,7 @@ public final class Draw {
 		g.fill(x0, (y0 + y1) / 2, x0 + 1, y1 - edge, color);
 		g.fill(x1 - 1, (y0 + y1) / 2, x1, y1 - edge, color);
 		if (r > 0) {
-			Identifier ring = Tex.ring(2 * r);
+			Identifier ring = Tex.cutRing(2 * r);
 			quarter(g, ring, x0, y0, r, 0, 0, top);
 			quarter(g, ring, x1 - r, y0, r, r, 0, top);
 			quarter(g, ring, x0, y1 - r, r, 0, r, color);

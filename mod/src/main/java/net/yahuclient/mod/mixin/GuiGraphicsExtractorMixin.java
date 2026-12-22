@@ -81,6 +81,14 @@ public abstract class GuiGraphicsExtractorMixin {
 						x, y);
 			}
 			ci.cancel();
+		} else {
+			net.yahuclient.mod.ui.MenuFont.pause();  // Minecraft's own numbers, in its own font
 		}
+	}
+
+	@Inject(method = "itemCount", at = @At("RETURN"))
+	private void yahu$stackNumberDone(net.minecraft.client.gui.Font font, net.minecraft.world.item.ItemStack stack, int x, int y, String countText,
+			CallbackInfo ci) {
+		net.yahuclient.mod.ui.MenuFont.resume();
 	}
 }

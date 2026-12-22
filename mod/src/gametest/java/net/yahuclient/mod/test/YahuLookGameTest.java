@@ -48,7 +48,7 @@ public class YahuLookGameTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		this.context = context;
-		if (System.getProperty("yahu.test", "all").equals("title")) {
+		if (!java.util.List.of("all", "look").contains(System.getProperty("yahu.test", "all"))) {
 			return;
 		}
 		context.runOnClient(mc -> {

@@ -14,7 +14,7 @@ public final class Glass {
 	public static final int EDGE = 0x33FFFFFF;
 	public static final int EDGE_HOT = 0x80FFFFFF;
 	public static final int TINT = 0xFF8B6CFF;        // the accent, for tinted glass
-	public static final float RADIUS = 3;
+	public static final float RADIUS = 4;
 
 	private Glass() {
 	}
