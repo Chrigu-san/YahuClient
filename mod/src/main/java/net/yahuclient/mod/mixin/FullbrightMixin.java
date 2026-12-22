@@ -14,11 +14,10 @@ import net.yahuclient.mod.YahuMod;
 public abstract class FullbrightMixin {
 	@Inject(method = "extract", at = @At("TAIL"))
 	private void yahu$fullbright(LightmapRenderState state, float partialTicks, CallbackInfo ci) {
-		if (YahuMod.config().hud.fullbright) {
+		if (state.needsUpdate && YahuMod.config().hud.fullbright) {
 			state.nightVisionEffectIntensity = 1f;
 			state.nightVisionColor = LightmapRenderStateExtractor.WHITE;
 			state.darknessEffectScale = 0f;
-			state.needsUpdate = true;
 		}
 	}
 }

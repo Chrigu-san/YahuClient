@@ -1,11 +1,9 @@
 package net.yahuclient.mod.mixin;
 
-import org.spongepowered.asm.mixin.Final;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
@@ -17,14 +15,13 @@ import net.yahuclient.mod.ui.MenuFont;
  */
 @Mixin(Style.class)
 public abstract class StyleMixin {
-	@Shadow
-	@Final
-	private FontDescription font;
-
-	@Inject(method = "getFont", at = @At("HEAD"), cancellable = true)
-	private void yahu$menuFont(CallbackInfoReturnable<FontDescription> cir) {
-		if (font == null && MenuFont.active()) {
-			cir.setReturnValue(((Style) (Object) this).isBold() ? net.yahuclient.mod.ui.Theme.uiBoldFont() : net.yahuclient.mod.ui.Theme.uiFont());
+	// Only the fallback read runs for styles without an explicit font. No callback on every glyph.
+	@ModifyExpressionValue(method = "getFont", at = @At(value = "FIELD",
+			target = "Lnet/minecraft/network/chat/FontDescription;DEFAULT:Lnet/minecraft/network/chat/FontDescription$Resource;"))
+	private FontDescription.Resource yahu$menuFont(FontDescription.Resource original) {
+		if (!MenuFont.active()) {
+			return original;
 		}
+		return MenuFont.font(((Style) (Object) this).isBold()) instanceof FontDescription.Resource resource ? resource : original;
 	}
 }
