@@ -69,16 +69,16 @@ public final class YahuConfig {
 		public float height = 0.55f;    // how high in the sky, 0 = horizon, 1 = high up
 		public float scale = 1.0f;
 		public int maxWidth = 70;       // the line wraps beyond this share of the view, in percent, so it never runs off
-		public float outline = 0.75f;   // outline width in font pixels, 0 = none (quarter steps)
-		public int outlineColor = 0xFF0B0C12;
-		public int sungColor = 0xFF8B6CFF;
-		public int upcomingColor = 0xFFFFFFFF;
+		public float outline = 0.5f;   // outline width in font pixels, 0 = none (quarter steps)
+		public int outlineColor = 0xFF191329;
+		public int sungColor = 0xFFC0A2FF;
+		public int upcomingColor = 0xFFF3F1FF;
 		public boolean gradient = true; // sung text runs from the sung color to the gradient color
-		public int gradientColor = 0xFF3FD5F2;
+		public int gradientColor = 0xFF9175FA;
 		public boolean uppercase = false;
 		public boolean showNext = true;
-		public boolean showSongTitle = true;
-		public int popStrength = 60;    // how much words pop when they appear, in percent
+		public boolean showSongTitle = false;
+		public int popStrength = 76;    // how much words pop when they appear, in percent
 	}
 
 	public static final class Menu {

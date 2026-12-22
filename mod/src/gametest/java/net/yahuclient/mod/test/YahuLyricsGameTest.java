@@ -1,14 +1,135 @@
 package net.yahuclient.mod.test;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.yahuclient.mod.YahuMod;
+import net.yahuclient.mod.config.LyricsFont;
+import net.yahuclient.mod.config.LyricsMode;
+import net.yahuclient.mod.config.LyricsStyle;
+import net.yahuclient.mod.config.YahuConfig;
+import net.yahuclient.mod.ui.YahuScreen;
 
-/** Only the lyrics in the sky, quick to run while working on it: -PyahuTest=lyrics. */
+/** -PyahuTest=lyrics. The media watcher stays off throughout this run. */
 public class YahuLyricsGameTest implements FabricClientGameTest {
+	private static final String LINE = "violet tides fold into silver";
+	private static final String NEXT = "clouds sketch a quiet orbit";
+
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		if (!System.getProperty("yahu.test", "all").equals("lyrics")) {
+		if (!"lyrics".equals(System.getProperty("yahu.test"))) {
 			return;
 		}
+		context.waitForScreen(TitleScreen.class);
+		context.getInput().resizeWindow(1920, 1080);
+		context.runOnClient(mc -> {
+			mc.options.guiScale().set(3);
+			mc.resizeGui();
+			mc.options.renderDistance().set(8);
+			YahuMod.config().skybox.enabled = false;
+			userLook(YahuMod.config().lyrics);
+		});
+		try (var world = context.worldBuilder().create()) {
+			var server = world.getServer();
+			server.runCommand("gamemode spectator @a");
+			server.runCommand("tp @a 0.5 190 0.5 0 -22");
+			server.runCommand("weather clear");
+			server.runCommand("time set noon");
+			context.getInput().lookAt(0, -22);
+			context.waitTicks(10);
+			context.runOnClient(mc -> YahuMod.showTestLyrics(LINE, 1, NEXT, "Orbit Test"));
+			context.waitTicks(60);
+			shot(context, "day-user-kinetic");
+			// South at yaw zero. The vertical edge at x=0 bisects the word block, 80 blocks away.
+			server.runCommand("fill 0 178 80 68 265 80 minecraft:deepslate_bricks");
+			context.waitTicks(28);
+			shot(context, "day-wall-80");
+			server.runCommand("fill 0 178 80 68 265 80 minecraft:air");
+			context.runOnClient(mc -> {
+				var l = YahuMod.config().lyrics;
+				l.height = 0;
+				l.style = LyricsStyle.LINE;
+				l.maxWidth = 90;
+				YahuMod.showTestLyrics("horizon", 0.48, NEXT, "Orbit Test");
+			});
+			context.getInput().lookAt(0, 0);
+			shot(context, "horizon");
+			context.getInput().lookAt(90, -22);
+			server.runCommand("time set 12000");
+			context.waitTicks(4);
+			context.runOnClient(mc -> {
+				userLook(YahuMod.config().lyrics);
+				YahuMod.config().lyrics.style = LyricsStyle.WORDS;
+				YahuMod.showTestLyrics(LINE, 0.91, NEXT, "Orbit Test");
+			});
+			shot(context, "sunset-words");
+			server.runCommand("time set midnight");
+			context.runOnClient(mc -> {
+				var l = YahuMod.config().lyrics;
+				l.style = LyricsStyle.LINE;
+				l.showNext = l.showSongTitle = true;
+				l.outlineColor = 0xFF191329;
+				l.outline = 0.5f;
+				l.sungColor = 0xFFC0A2FF;
+				l.gradientColor = 0xFF9175FA;
+				l.upcomingColor = 0xFFF3F1FF;
+				l.scale = 1.15f;
+				l.maxWidth = 76;
+				YahuMod.showTestLyrics(LINE, 0.53, NEXT, "Orbit Test");
+			});
+			for (LyricsFont font : LyricsFont.values()) {
+				context.runOnClient(mc -> YahuMod.config().lyrics.font = font);
+				shot(context, "night-line-" + font.name().toLowerCase(java.util.Locale.ROOT));
+			}
+			context.runOnClient(mc -> {
+				userLook(YahuMod.config().lyrics);
+				YahuMod.config().lyrics.mode = LyricsMode.FOLLOW;
+				YahuMod.showTestLyrics("silk over Zürich 星", 1, NEXT, "Orbit Test");
+			});
+			shot(context, "follow-fallback");
+			context.runOnClient(mc -> {
+				userLook(YahuMod.config().lyrics);
+				YahuMod.showTestLyrics(LINE, 1, NEXT, "Orbit Test");
+				YahuMod.config().skybox.preset = net.yahuclient.mod.config.SkyPreset.AURORA;
+				YahuMod.config().skybox.enabled = true;
+			});
+			context.waitFor(mc -> net.yahuclient.mod.skybox.Skybox.status(YahuMod.config().skybox).startsWith("Showing"), 600);
+			shot(context, "custom-sky");
+			context.getInput().pressKey(InputConstants.KEY_RSHIFT);
+			context.waitForScreen(YahuScreen.class);
+			context.runOnClient(mc -> ((YahuScreen) mc.gui.screen()).select(2));
+			shot(context, "preview");
+			context.setScreen(() -> null);
+		} finally {
+			context.runOnClient(mc -> {
+				YahuMod.showTestLyrics(null, 0, null, null);
+				YahuMod.config().skybox.enabled = false;
+			});
+		}
+	}
+
+	private static void shot(ClientGameTestContext context, String name) {
+		context.waitTicks(18);
+		context.takeScreenshot("lyrics-" + name);
+	}
+
+	private static void userLook(YahuConfig.Lyrics l) {
+		l.enabled = true;
+		l.mode = LyricsMode.SKY;
+		l.style = LyricsStyle.KINETIC;
+		l.font = LyricsFont.PACIFICO;
+		l.height = 0.7f;
+		l.scale = 1.5f;
+		l.maxWidth = 55;
+		l.outline = 0.75f;
+		l.outlineColor = -1;
+		l.sungColor = -37930;
+		l.upcomingColor = -41862;
+		l.gradient = true;
+		l.gradientColor = -41862;
+		l.uppercase = l.showNext = l.showSongTitle = false;
+		l.popStrength = 80;
 	}
 }
