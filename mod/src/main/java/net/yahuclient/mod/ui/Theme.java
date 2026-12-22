@@ -38,18 +38,21 @@ public final class Theme {
 	public static final FontDescription UI_FONT = new FontDescription.Resource(UI_FONT_ID);
 	public static final FontDescription DISPLAY_FONT = new FontDescription.Resource(DISPLAY_FONT_ID);
 
-	// the same fonts rasterized for each GUI scale (ui_N: N screen pixels per GUI pixel), so menu text lands 1:1 on screen
-	// pixels instead of being scaled down from a bigger raster, which looks jagged or soft
-	private static final FontDescription[] UI_BY_SCALE = new FontDescription[7];
-	private static final FontDescription[] DISPLAY_BY_SCALE = new FontDescription[7];
-	private static final FontDescription[] HEADING_BY_SCALE = new FontDescription[7];
+	// the same fonts rasterized for each GUI scale (ui_N: for N screen pixels per GUI pixel, at exactly twice that size), so
+	// every screen pixel is the average of four raster pixels: smooth, even and sharp (SmoothFont)
+	private static final FontDescription[] UI_BY_SCALE = byScale("ui");
+	private static final FontDescription[] UI_BOLD_BY_SCALE = byScale("ui_bold");
+	private static final FontDescription[] DISPLAY_BY_SCALE = byScale("display");
+	private static final FontDescription[] HEADING_BY_SCALE = byScale("heading");
+	private static final FontDescription[] COUNT_BY_SCALE = byScale("count");
+	private static final FontDescription[] COUNT_EDGE_BY_SCALE = byScale("count_edge");
 
-	static {
+	private static FontDescription[] byScale(String name) {
+		FontDescription[] fonts = new FontDescription[7];
 		for (int s = 1; s <= 6; s++) {
-			UI_BY_SCALE[s] = new FontDescription.Resource(Identifier.fromNamespaceAndPath("yahu", "ui_" + s));
-			DISPLAY_BY_SCALE[s] = new FontDescription.Resource(Identifier.fromNamespaceAndPath("yahu", "display_" + s));
-			HEADING_BY_SCALE[s] = new FontDescription.Resource(Identifier.fromNamespaceAndPath("yahu", "heading_" + s));
+			fonts[s] = new FontDescription.Resource(Identifier.fromNamespaceAndPath("yahu", name + "_" + s));
 		}
+		return fonts;
 	}
 
 	private Theme() {
@@ -66,6 +69,11 @@ public final class Theme {
 	/** The UI font made for the current GUI scale. */
 	public static FontDescription uiFont() {
 		return UI_BY_SCALE[guiScale()];
+	}
+
+	/** The UI font's bold weight, made for the current GUI scale. */
+	public static FontDescription uiBoldFont() {
+		return UI_BOLD_BY_SCALE[guiScale()];
 	}
 
 	/** The heading font made for the current GUI scale (rasterized twice as large, for headings drawn bigger). */
@@ -86,6 +94,20 @@ public final class Theme {
 	/** Text in the UI font. */
 	public static MutableComponent ui(String text) {
 		return Component.literal(text).withStyle(Style.EMPTY.withFont(uiFont()));
+	}
+
+	/** Text in the UI font's bold weight: card titles, group titles, things that should stand out. */
+	public static MutableComponent bold(String text) {
+		return Component.literal(text).withStyle(Style.EMPTY.withFont(uiBoldFont()));
+	}
+
+	/** A stack number, and the dark edge that goes behind it. */
+	public static MutableComponent count(String text) {
+		return Component.literal(text).withStyle(Style.EMPTY.withFont(COUNT_BY_SCALE[guiScale()]));
+	}
+
+	public static MutableComponent countEdge(String text) {
+		return Component.literal(text).withStyle(Style.EMPTY.withFont(COUNT_EDGE_BY_SCALE[guiScale()]));
 	}
 
 	/** A big heading (the heading font at a larger size, still 1:1 on screen pixels). */

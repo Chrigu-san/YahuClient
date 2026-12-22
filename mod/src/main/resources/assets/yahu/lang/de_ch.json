@@ -1,0 +1,12 @@
+{
+  "key.yahu.menu": "Yahu-Menü öffnen",
+  "key.yahu.zoom": "Zoom",
+  "key.yahu.freelook": "Freie Kamera",
+  "key.yahu.fullbright": "Volle Helligkeit",
+  "key.category.yahu.yahu": "Yahu Client",
+  "yahu.keys.search": "Suchen: Aktion, Mod oder Taste",
+  "yahu.keys.shared": "Nur doppelt belegte",
+  "yahu.keys.actions": "%s Aktionen auf dieser Taste",
+  "yahu.keys.none": "Keine Taste gefunden",
+  "yahu.keys.none_shared": "Keine Taste ist doppelt belegt"
+}

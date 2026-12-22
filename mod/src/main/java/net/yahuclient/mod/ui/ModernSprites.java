@@ -13,6 +13,13 @@ public final class ModernSprites {
 		if ("minecraft".equals(sprite.getNamespace()) && inventorySprite(g, sprite.getPath(), x, y)) {
 			return true;
 		}
+		if ("minecraft".equals(sprite.getNamespace()) && net.yahuclient.mod.inventory.InventoryLook.containersOn()
+				&& containerSprite(g, sprite.getPath(), x, y, w, h)) {
+			return true;
+		}
+		if (Look.on() && "minecraft".equals(sprite.getNamespace()) && floating(g, sprite.getPath(), x, y, w, h)) {
+			return true;
+		}
 		if (!Look.on() || !"minecraft".equals(sprite.getNamespace()) || !sprite.getPath().startsWith("widget/")) {
 			return false;
 		}
@@ -42,17 +49,111 @@ public final class ModernSprites {
 				// the chosen tab is a frosted pill, the others only frost under the mouse
 				boolean selected = name.startsWith("tab_selected");
 				boolean hot = name.endsWith("highlighted");
+				// around the label, which Minecraft writes a little higher on the chosen tab
 				if (selected) {
-					Glass.pane(g, x + 3, y + 3, w - 6, h - 6, 6, Glass.FILL_HOT, Glass.EDGE_HOT, alpha);
+					Glass.pane(g, x + 3, y + 3, w - 6, h - 6, 4, Glass.FILL_HOT, hot ? Glass.EDGE_HOT : 0x50FFFFFF, alpha);
 				} else if (hot) {
-					Glass.pane(g, x + 3, y + 3, w - 6, h - 6, 6, Glass.FILL_DIM, Glass.EDGE, alpha);
+					Glass.pane(g, x + 3, y + 4.5f, w - 6, h - 6, 4, Glass.FILL_DIM, Glass.EDGE, alpha);
 				}
+				Draw.hairline(g, x, x + w, y + h - 1, Theme.alpha(Theme.BORDER, alpha));
 			}
 			default -> {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	/** Things that float over everything: toasts and tooltips, as dark glass; false for other sprites. */
+	private static boolean floating(GuiGraphicsExtractor g, String path, int x, int y, int w, int h) {
+		switch (path) {
+			case "toast/recipe", "toast/advancement", "toast/system", "toast/tutorial", "toast/now_playing" -> {
+				Draw.shadow(g, x + 2, y + 2, w - 4, h - 4, 5, 0.7f);
+				Glass.pane(g, x + 2, y + 2, w - 4, h - 4, 5, 0xF0161922, 0x30FFFFFF, 1f);
+				Draw.pill(g, x + 4.5f, y + 8, 1.5f, h - 16, Theme.ACCENT);
+			}
+			// the sprite has 9 pixels of margin around the box
+			case "tooltip/background" -> {
+				Draw.shadow(g, x + 9, y + 9, w - 18, h - 18, 4, 0.6f);
+				Glass.pane(g, x + 9, y + 9, w - 18, h - 18, 4, 0xF412151D, 0x34FFFFFF, 1f);
+			}
+			case "tooltip/frame" -> {
+			}
+			default -> {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Sprites inside containers that match Minecraft's light panels, as glass; false for other sprites. */
+	private static boolean containerSprite(GuiGraphicsExtractor g, String path, int x, int y, int w, int h) {
+		boolean hot = path.endsWith("highlighted"), chosen = path.contains("selected") && !path.contains("unselected");
+		if (path.startsWith("container/creative_inventory/tab_")) {
+			// tabs reach under the panel on their inner side; the chosen one is brighter and touches it
+			boolean top = path.contains("tab_top");
+			float inset = chosen ? 1 : 4;
+			float ty = top ? y + inset : y + 3, th = h - 4 - inset;
+			Glass.pane(g, x + 1, ty, w - 2, th, 4, chosen ? 0xE03A4254 : 0xC0161922, chosen ? 0x80FFFFFF : 0x28FFFFFF, 1f);
+			return true;
+		}
+		if (path.startsWith("container/") && path.contains("/scroller")) {
+			boolean off = path.endsWith("disabled");
+			Draw.pill(g, x + w / 2f - 2, y, 4, h, off ? 0x30FFFFFF : 0xB0FFFFFF);
+			return true;
+		}
+		if (path.startsWith("container/stonecutter/recipe") || path.startsWith("container/loom/pattern") || path.startsWith("container/beacon/button")) {
+			net.yahuclient.mod.inventory.InventoryLook.smallButton(g, x, y, w, h, chosen, hot);
+			return true;
+		}
+		if (path.equals("container/slot")) {
+			net.yahuclient.mod.inventory.InventoryLook.slot(g, x, y, w);
+			return true;
+		}
+		if (path.equals("container/crafter/disabled_slot")) {
+			Glass.pane(g, x, y, w, h, 3, 0x90060709, 0x18FFFFFF, 1f);
+			return true;
+		}
+		if (path.startsWith("container/enchanting_table/enchantment_slot")) {
+			boolean off = path.endsWith("disabled");
+			Glass.pane(g, x + 0.5f, y + 0.5f, w - 1, h - 1, 3, off ? 0x40080A10 : hot ? 0x70806AD8 : 0x2CFFFFFF, off ? 0x14FFFFFF : hot ? 0xB0C6B8FF : 0x38FFFFFF, 1f);
+			return true;
+		}
+		if (path.startsWith("container/anvil/text_field")) {
+			boolean off = path.endsWith("disabled");
+			Glass.pane(g, x, y, w, h, 3, off ? 0x40080A10 : 0x80080A10, off ? 0x18FFFFFF : 0x60FFFFFF, 1f);
+			return true;
+		}
+		if (path.startsWith("recipe_book/filter") || path.startsWith("recipe_book/furnace_filter")) {
+			// violet while only what can be made is shown
+			net.yahuclient.mod.inventory.InventoryLook.smallButton(g, x, y, w, h, path.contains("enabled"), hot);
+			var item = path.contains("furnace") ? net.minecraft.world.item.Items.FURNACE : net.minecraft.world.item.Items.CRAFTING_TABLE;
+			g.item(new net.minecraft.world.item.ItemStack(item), x + (w - 16) / 2, y + (h - 16) / 2);
+			return true;
+		}
+		if (path.equals("recipe_book/overlay_recipe")) {
+			Glass.pane(g, x, y, w, h, 4, 0xF0161922, 0x40FFFFFF, 1f);
+			return true;
+		}
+		if (path.startsWith("container/inventory/effect_background")) {
+			Glass.pane(g, x, y, w, h, 4, 0xD0161922, 0x30FFFFFF, 1f);
+			return true;
+		}
+		if (path.equals("recipe_book/button") || path.equals("recipe_book/button_highlighted")) {
+			net.yahuclient.mod.inventory.InventoryLook.smallButton(g, x, y, w, h, false, hot);
+			g.item(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.KNOWLEDGE_BOOK), x + (w - 16) / 2, y + (h - 16) / 2);
+			return true;
+		}
+		if (path.startsWith("recipe_book/slot_")) {
+			boolean can = !path.contains("uncraftable");
+			Glass.pane(g, x + 1, y + 1, w - 2, h - 2, 3, can ? 0x30FFFFFF : 0x40C03048, can ? 0x38FFFFFF : 0x60FF5C7A, 1f);
+			return true;
+		}
+		if (path.startsWith("recipe_book/tab")) {
+			Glass.pane(g, x + 1, y + 1, w - 2, h - 2, 4, chosen ? 0xE03A4254 : 0xC0161922, chosen ? 0x80FFFFFF : 0x28FFFFFF, 1f);
+			return true;
+		}
+		return false;
 	}
 
 	/** The hotbar and slot highlights in the inventory mod's look; false if the mod leaves this sprite alone. */

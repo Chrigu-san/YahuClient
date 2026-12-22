@@ -190,9 +190,17 @@ public final class TitleLayout {
 		// as much spacing as fits (narrow buttons get tighter letters)
 		int letters = label.getString().codePointCount(0, label.getString().length());
 		float plain = Spaced.width(label, 0);
-		float spacing = letters > 1 ? Math.max(0.2f, Math.min(1.4f, (wd - 12 - plain) / (letters - 1))) : 0;
+		float spacing = letters > 1 ? Math.clamp((wd - 12 - plain) / (letters - 1), 0, 1.4f) : 0;
 		float sp = spacing;
-		GlassFx.label(g, x + wd / 2f, y + ht / 2f, () -> Spaced.draw(g, label, x + wd / 2f, y + (ht - 8) / 2f, sp, Theme.alpha(color, alpha), true));
+		// a label too long even without spacing (long translations) gets smaller, so it never sticks out of its button
+		float fit = Math.min(1, (wd - 10) / plain);
+		GlassFx.label(g, x + wd / 2f, y + ht / 2f, () -> {
+			g.pose().pushMatrix();
+			g.pose().translate(x + wd / 2f, y + ht / 2f);
+			g.pose().scale(fit, fit);
+			Spaced.draw(g, label, 0, -4, sp, Theme.alpha(color, alpha), true);
+			g.pose().popMatrix();
+		});
 		GlassFx.end();
 	}
 

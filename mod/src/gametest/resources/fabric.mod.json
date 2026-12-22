@@ -5,8 +5,9 @@
 	"name": "Yahu Client in-game tests",
 	"environment": "client",
 	"entrypoints": {
-		"fabric-client-gametest": ["net.yahuclient.mod.test.YahuClientGameTest"]
+		"fabric-client-gametest": ["net.yahuclient.mod.test.YahuClientGameTest", "net.yahuclient.mod.test.YahuLookGameTest"]
 	},
+	"mixins": ["yahu-gametest.mixins.json"],
 	"depends": {
 		"yahu": "*"
 	}

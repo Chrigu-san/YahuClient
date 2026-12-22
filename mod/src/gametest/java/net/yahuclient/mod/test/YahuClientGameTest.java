@@ -25,6 +25,9 @@ import net.yahuclient.mod.ui.YahuScreen;
 public class YahuClientGameTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		if (!System.getProperty("yahu.test", "all").equals("all")) {
+			return;
+		}
 		context.runOnClient(mc -> {
 			YahuMod.config().lyrics.enabled = false;
 			YahuMod.config().skybox.enabled = false;

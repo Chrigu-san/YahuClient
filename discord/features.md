@@ -143,10 +143,17 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
   - Keine Java Fragen mehr, Java wird automatisch geladen
 - Ebenfalls in 0.2.0: alles vom 08.12. (HUD Widgets, Freelook, Fullbright, Pause im Singleplayer)
 
+---- neue Nachricht ----
+
+## 📅 Verlauf (Fortsetzung)
 **22.12.2026** (kommt mit der nächsten Version)
 - Neuer Knopf **Update**: bringt eine Instanz auf eine neue Minecraft Version und updatet alle Mods. Man sieht vorher, was mit jedem Mod passiert. Die alte Instanz bleibt als Original stehen
 - Schöneres Design: mehr Glas, neuer Play Knopf, neue Icons, grössere Karten mit Play Knopf
 - Bibliothek mit Suche (Strg+F) und Sortierung
+- **Tastenbelegung im Spiel:** Suchleiste (Aktion, Mod oder Taste) und der Schalter **Nur doppelt belegte**, der alle Tasten mit mehreren Aktionen zeigt
+- Neue, saubere Schrift im Spiel, auch bei den Stack Zahlen im Inventar
+- Glas Look jetzt für **alle** Inventare: Ofen, Amboss, Zaubertisch, Braustand, Händler, Leuchtfeuer, Rezeptbuch und mehr
+- Tasten Widget sitzt jetzt über dem Chat statt mittendrin
 
 ## 🔜 Bald
 - Mehr Lunar-Features (Minimap, Waypoints, Chat Mods und mehr)

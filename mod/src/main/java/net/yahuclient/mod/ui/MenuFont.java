@@ -13,6 +13,7 @@ import net.yahuclient.mod.mixin.StyleAccessor;
  */
 public final class MenuFont {
 	private static int depth;
+	private static boolean shadow;
 
 	private MenuFont() {
 	}
@@ -29,9 +30,27 @@ public final class MenuFont {
 		depth = Math.max(0, depth - 1);
 	}
 
-	/** The style with the UI font if it doesn't ask for a font of its own. */
+	/** Draws text that keeps its shadow in a menu too (it is dropped otherwise, see GuiTextRenderStateMixin). */
+	public static void withShadow(Runnable draw) {
+		shadow = true;
+		try {
+			draw.run();
+		} finally {
+			shadow = false;
+		}
+	}
+
+	public static boolean dropsShadow() {
+		return active() && !shadow;
+	}
+
+	/** The style with the UI font if it doesn't ask for a font of its own; bold text gets the real bold letters. */
 	public static Style apply(Style style) {
-		return ((StyleAccessor) (Object) style).yahu$font() == null ? style.withFont(Theme.uiFont()) : style;
+		if (((StyleAccessor) (Object) style).yahu$font() != null) {
+			return style;
+		}
+		// headings Minecraft sets bold and underlined: bold is enough
+		return style.isBold() ? style.withFont(Theme.uiBoldFont()).withBold(false).withUnderlined(false) : style.withFont(Theme.uiFont());
 	}
 
 	/** The same text, with the UI font wherever it had no font of its own. */

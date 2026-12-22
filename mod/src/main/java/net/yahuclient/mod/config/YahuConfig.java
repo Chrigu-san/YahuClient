@@ -12,7 +12,7 @@ import java.nio.file.StandardCopyOption;
 
 /** Everything the Yahu mods remember, saved as config/yahu.json in the instance. Missing fields keep their defaults. */
 public final class YahuConfig {
-	public int version = 2;
+	public int version = 3;
 	public Crosshair crosshair = new Crosshair();
 	public Lyrics lyrics = new Lyrics();
 	public Skybox skybox = new Skybox();
@@ -98,6 +98,7 @@ public final class YahuConfig {
 		public int roundness = 3;       // corner radius of the slots, in GUI pixels
 		public boolean hotbar = true;
 		public boolean containers = true;
+		public boolean smoothCounts = true;  // stack numbers in the Yahu font instead of Minecraft's pixels
 	}
 
 	public static final class Skybox {
@@ -132,6 +133,10 @@ public final class YahuConfig {
 		}
 	}
 
+	/** Above the chat: at the bottom left, where it was before, chat messages ran through the keys. */
+	private static final int KEYS_Y = 430;
+	private static final int KEYS_Y_OLD = 900;
+
 	/** The HUD: small widgets on the game screen, each placeable anywhere (drag them in the HUD editor). */
 	public static final class Hud {
 		public boolean enabled = true;
@@ -143,7 +148,7 @@ public final class YahuConfig {
 		public Widget speed = new Widget(false, 8, 350);
 		public Widget clock = new Widget(false, 8, 400);
 		public Widget memory = new Widget(false, 8, 450);
-		public Widget keys = new Widget(true, 8, 900);
+		public Widget keys = new Widget(true, 8, KEYS_Y);
 		public Widget armor = new Widget(true, 992, 700);
 		public Widget effects = new Widget(true, 992, 8);
 		public Widget server = new Widget(false, 500, 8);
@@ -226,9 +231,18 @@ public final class YahuConfig {
 		if (skybox.customFile == null) {
 			skybox.customFile = "";
 		}
+		if (inventory == null) {
+			inventory = new Inventory();
+		}
+		if (menu == null) {
+			menu = new Menu();
+		}
 		if (hud == null) {
 			hud = new Hud();
 		}
-		version = 2;
+		if (version < 3 && hud.keys != null && hud.keys.x == 8 && hud.keys.y == KEYS_Y_OLD) {
+			hud.keys.y = KEYS_Y;  // never moved by the player
+		}
+		version = 3;
 	}
 }

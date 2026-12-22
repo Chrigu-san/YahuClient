@@ -37,19 +37,15 @@ public final class BlockWidgets {
 		}
 	}
 
-	/** The frost up to the slider's value, over the glass. */
-	public static void sliderFill(GuiGraphicsExtractor g, int x, int y, int w, int h, double value, boolean active, float alpha) {
-		if (active) {
-			float t = (float) Math.max(0, Math.min(1, value));
-			Draw.round(g, x, y, Math.max(8, 4 + (w - 8) * t), h, Glass.RADIUS + 1, Theme.alpha(0x16FFFFFF, alpha));
+	/** The slider's line along the bottom, inside the glass and under the label: filled up to the value, a round knob on it. */
+	public static void sliderLine(GuiGraphicsExtractor g, int x, int y, int w, int h, double value, boolean active, boolean hot, float alpha) {
+		float t = (float) Math.max(0, Math.min(1, value));
+		float x0 = x + 7, x1 = x + w - 7, cy = y + h - 4f, kx = x0 + (x1 - x0) * t;
+		Draw.pill(g, x0, cy - 0.75f, x1 - x0, 1.5f, Theme.alpha(0x30FFFFFF, alpha));
+		if (kx - x0 > 1) {
+			Draw.pill(g, x0, cy - 0.75f, kx - x0, 1.5f, Theme.alpha(active ? Theme.ACCENT_HI : Theme.FAINT, alpha));
 		}
-	}
-
-	/** The slider's handle: a short white pill along the bottom edge, under the label instead of over it. */
-	public static void sliderHandle(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean hot, float alpha) {
-		float cx = x + w / 2f;
-		float pw = hot ? 12 : 9;
-		Draw.pill(g, cx - pw / 2f, y + h - 4.5f, pw, 2.5f, Theme.alpha(0xFFFFFFFF, alpha));
+		Draw.circle(g, kx, cy, hot && active ? 3f : 2.4f, Theme.alpha(active ? 0xFFFFFFFF : 0xFF9AA0AC, alpha));
 	}
 
 	/** The menu background outside a world. */
