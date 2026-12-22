@@ -1,8 +1,17 @@
 #version 330
 #extension GL_ARB_separate_shader_objects : require
 
-#moj_import <minecraft:dynamictransforms.glsl>
-#moj_import <minecraft:projection.glsl>
+// No moj_import: the pipeline is compiled at startup too, when resource packs don't exist yet.
+// This is a copy of dynamictransforms.glsl and projection.glsl, like in Minecraft's own gui.vsh
+layout(std140) uniform DynamicTransforms {
+    mat4 ModelViewMat;
+    mat4 TextureMat;
+    vec4 ColorModulator;
+    vec3 ModelOffset;
+};
+layout(std140) uniform Projection {
+    mat4 ProjMat;
+};
 
 layout(location = 0) in vec3 Position;
 layout(location = 1) in vec4 Color;

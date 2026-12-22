@@ -50,9 +50,7 @@ class LyricShaderTest {
 
 	private void compile(long compiler, long options, String file, int stage) throws IOException {
 		String source = read("yahu/shaders/core/" + file);
-		for (String name : new String[] {"dynamictransforms", "projection"}) {
-			source = source.replace("#moj_import <minecraft:" + name + ".glsl>", read("minecraft/shaders/include/" + name + ".glsl"));
-		}
+		// compiled exactly as it is: at startup Minecraft can't resolve moj_import, so an import has to fail here
 		long result = shaderc_compile_into_spv(compiler, source, stage, file, "main", options);
 		try {
 			assertEquals(shaderc_compilation_status_success, shaderc_result_get_compilation_status(result), shaderc_result_get_error_message(result));
