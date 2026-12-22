@@ -65,6 +65,7 @@ public class YahuWinterGameTest implements FabricClientGameTest {
 		context.setScreen(WinterScreen::new);
 		context.waitTicks(20);
 		context.takeScreenshot("winter-off");
+		context.setScreen(TitleScreen::new);  // where a test has to end
 	}
 
 	/** The title screen with snow between its blurred picture and the menu. */
