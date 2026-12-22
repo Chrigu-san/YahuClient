@@ -22,7 +22,7 @@ public final class GlassFx {
 
 	public static final class State {
 		float rx, ry, push, vrx, vry, vpush, hover;
-			long last = System.nanoTime();
+		long last = System.nanoTime();
 		final Rain rain = new Rain();
 
 		public float hover() {
@@ -103,12 +103,15 @@ public final class GlassFx {
 	/** A big slab (a menu's panel): black steel, a light line along the top; rain or, in winter, snow on it. */
 	public static void panel(GuiGraphicsExtractor g, State s, float x, float y, float w, float h, float r, float alpha) {
 		Draw.roundGradient(g, x, y, w, h, r, Theme.alpha(0xF0111319, alpha), Theme.alpha(0xF408090C, alpha));
-		if (!Winter.on()) {
+		if (Winter.on()) {
+			Winter.frost(g, s, x, y, w, h, alpha * .7f, r);
+		} else {
 			s.rain.draw(g, x, y, alpha, r);
 		}
 		Draw.outline(g, x, y, w, h, r, Theme.alpha(0x1AFFFFFF, alpha), Theme.alpha(0x44E4E8F0, alpha));
 		if (Winter.on()) {
-			Winter.cap(g, s, x, y, w, h, alpha);
+			Winter.icicles(g, s, x + r + 2, y + h, w - 2 * r - 4, alpha);
+			Winter.cap(g, s, x, y, w, h, alpha, 0, r);
 		}
 	}
 
@@ -138,7 +141,7 @@ public final class GlassFx {
 			Draw.round(g, x, y + h - bar, 2.5f, bar, 0, Theme.alpha(accent ? 0xFFFFFFFF : Theme.ACCENT, alpha));
 		}
 		if (winter) {
-			Winter.cap(g, s, x, y, w, h, alpha);
+			Winter.cap(g, s, x, y, w, h, alpha, s.hover, r);
 		}
 	}
 

@@ -175,6 +175,8 @@ public class YahuScreen extends Screen {
 		g.pose().translate(-(1 - appear) * 40, 0);
 		rail(g, mouseX, mouseY, dt, appear);
 		g.pose().popMatrix();
+		// a little above the edge, so the bulbs stay clear of the headings
+		Winter.lights(g, this, 0, -5, width, appear);
 	}
 
 	// --- the rail ---
@@ -211,10 +213,7 @@ public class YahuScreen extends Screen {
 		Glass.pane(g, 10, doneY(), RAIL_W - 20, 20, 5, Theme.mix(Glass.FILL, Theme.ACCENT, doneHover), Theme.mix(Glass.EDGE, 0xFFB9A8FF, doneHover), a);
 		Caps.LABEL.center(g, "Done", RAIL_W / 2f, doneY() + 10, RAIL_W - 30, Theme.alpha(Theme.TEXT, a));
 		if (Winter.on()) {
-			Winter.cap(g, RAIL_KEY, 10, doneY(), RAIL_W - 20, 20, a);
-			if (Winter.christmas()) {
-				Winter.lights(g, RAIL_KEY, 0, 0, RAIL_W, a);
-			}
+			Winter.cap(g, RAIL_KEY, 10, doneY(), RAIL_W - 20, 20, a, doneHover, 5);
 		}
 	}
 
@@ -300,7 +299,8 @@ public class YahuScreen extends Screen {
 		Draw.round(g, x + w - 14, y + h - 2, 14, 2, 0, c);
 		Draw.round(g, x + w - 2, y + h - 14, 2, 14, 0, c);
 		if (Winter.on()) {
-			Winter.cap(g, mod, x, y, w, h, fade);
+			Winter.cap(g, mod, x, y, w, h, fade, 0, 0);
+			Winter.icicles(g, mod, x + 3, y + h, w - 6, fade);
 		}
 	}
 

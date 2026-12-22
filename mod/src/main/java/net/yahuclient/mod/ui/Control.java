@@ -275,11 +275,12 @@ public abstract class Control {
 			super.extract(g, font, mouseX, mouseY, seconds);
 			List<T> all = options.get();
 			int fx = fieldX(), fw = fieldW(), fy = y + 3, fh = ROW - 6;
-			int needed = 4;
+			// the cells are equally wide: the longest name decides whether they fit
+			int widest = 0;
 			for (T o : all) {
-				needed += font.width(Theme.ui(name.apply(o))) + 14;
+				widest = Math.max(widest, font.width(Theme.ui(name.apply(o))));
 			}
-			segmented = needed <= fw && !all.isEmpty();
+			segmented = !all.isEmpty() && (widest + 10) * all.size() + 4 <= fw;
 			Glass.pane(g, fx, fy, fw, fh, 3, Glass.FILL_DARK, Glass.EDGE, 1f);
 			int index = Math.max(0, all.indexOf(get.get()));
 			if (segmented) {
