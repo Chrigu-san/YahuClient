@@ -41,11 +41,13 @@ own account.
   with one click; dependencies come along and everything is downloaded before the page closes. A modpack file can be
   imported from the same page; "More options" opens the full dialog. Java is always picked and downloaded automatically.
 - **In-game Yahu menu:** In Fabric instances for Minecraft 26.3 (with Fabric API), the launcher adds the small Yahu mod.
-  It turns Minecraft's menus into glass buttons with real rain running down them, leaning towards the cursor, over the 1.18 panorama in black and white, with its own Yahu logo (own crisp font, glass
-  buttons, fields and lists), and gives the main menu a new centered layout: the logo, a short column of slim buttons,
-  an icon row at the bottom and a close X in the corner. The Yahu Mods button (in the button column of the title screen and pause menu) or Right Shift opens the Yahu menu with our own mods: a pixel-exact PvP crosshair, karaoke lyrics in the sky for
+  It turns Minecraft's menus into dark steel: slabs with two cut corners, heavy capitals and violet accents over the 1.18
+  panorama in black and white, with the main menu as a column on the left. In winter it snows in every menu, snow lies on
+  the buttons, and Christmas lights hang along the top (from December 1 to January 6; all of it can be switched off). The
+  Yahu Mods button (title screen and pause menu) or Right Shift opens the Yahu menu, a full-screen console with every mod
+  on the left and its settings on the right: a pixel-exact PvP crosshair, karaoke lyrics in the sky for
   the song you play in Spotify or your browser (line by line, word by word or kinetic), and custom skies (a black hole, a
-  real-looking day, golden hour, aurora, nebula, or a picture of your own), plus a hotbar and inventory look (every container, smooth stack numbers) in several
+  real-looking day, golden hour, aurora, nebula, or a picture of your own), plus a hotbar and inventory look (every container; stack numbers stay in Minecraft's own font) in several
   styles.
 - **Sign-in:** Players sign in through the official Microsoft login page in their browser. The launcher receives a token
   only to verify game ownership and start Minecraft. Passwords never pass through the launcher.
