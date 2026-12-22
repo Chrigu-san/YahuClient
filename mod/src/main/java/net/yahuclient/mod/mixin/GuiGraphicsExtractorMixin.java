@@ -48,9 +48,8 @@ public abstract class GuiGraphicsExtractorMixin {
 			return;
 		}
 		if (net.yahuclient.mod.ui.Look.on() && "minecraft".equals(texture.getNamespace()) && texture.getPath().endsWith("er_separator.png")) {
-			// the bright pixel lines under a header and over a footer: one fine line
-			net.yahuclient.mod.ui.Draw.hairline((GuiGraphicsExtractor) (Object) this, x, x + width, texture.getPath().contains("header") ? y + 1 : y,
-					net.yahuclient.mod.ui.Theme.BORDER);
+			// the bright pixel lines under a header and over a footer: a fine groove
+			net.yahuclient.mod.ui.Steel.groove((GuiGraphicsExtractor) (Object) this, x, x + width, texture.getPath().contains("header") ? y + 1 : y);
 			ci.cancel();
 			return;
 		}
@@ -61,12 +60,13 @@ public abstract class GuiGraphicsExtractorMixin {
 		}
 	}
 
-	// a donkey's chest slots: already drawn as glass with the menu's other slots
+	// a donkey's chest slots: already drawn as wells with the menu's other slots
 	@Inject(method = "blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIIIIIII)V", at = @At("HEAD"),
 			cancellable = true)
 	private void yahu$chestSlots(RenderPipeline pipeline, Identifier sprite, int spriteWidth, int spriteHeight, int textureX, int textureY, int x, int y,
 			int width, int height, int color, CallbackInfo ci) {
-		if (net.yahuclient.mod.inventory.InventoryLook.darkPanel() && sprite.getPath().endsWith("/chest_slots")) {
+		if (net.yahuclient.mod.inventory.InventoryLook.darkPanel() && sprite.getPath().endsWith("/chest_slots")
+				|| ModernSprites.drawPart((GuiGraphicsExtractor) (Object) this, sprite, spriteWidth, spriteHeight, textureX, textureY, x, y, width, height)) {
 			ci.cancel();
 		}
 	}

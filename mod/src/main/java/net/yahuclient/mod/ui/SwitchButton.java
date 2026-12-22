@@ -9,7 +9,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
 
-/** The Yahu menu's switch with a label, as a widget for Minecraft's own screens. */
+/** A steel switch with a label, as a widget for Minecraft's own screens. */
 public final class SwitchButton extends AbstractButton {
 	private static final int TRACK = 22, GAP = 7;
 	private final Consumer<Boolean> changed;
@@ -42,7 +42,7 @@ public final class SwitchButton extends AbstractButton {
 		slide = Theme.approach(slide, on ? 1 : 0, dt, 16);
 		hover = Theme.approach(hover, isHoveredOrFocused() ? 1 : 0, dt, 18);
 		var font = Minecraft.getInstance().font;
-		Control.switchAt(g, getX(), getY() + (height - 11) / 2f, slide, hover);
+		BlockWidgets.toggle(g, getX(), getY() + (height - 11) / 2f, slide, hover);
 		g.text(font, getMessage(), getX() + TRACK + GAP, getY() + (height - 8) / 2, Theme.mix(Theme.MUTED, Theme.TEXT, Math.max(hover, slide)), false);
 	}
 

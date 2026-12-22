@@ -18,8 +18,8 @@ import net.minecraft.resources.Identifier;
 import net.yahuclient.mod.ui.BlockWidgets;
 
 /**
- * Vanilla sliders (FOV, volume, render distance...) are glass like the buttons (with rain, without leaning), filled with a
- * line along the bottom up to the value, with a round knob. The label stays vanilla's, a little higher so it clears the line.
+ * Vanilla sliders (FOV, volume, render distance...) are glass like the buttons (with rain, without leaning), with a
+ * sunk track along the bottom, violet up to the value, and a steel handle. The label stays vanilla's, a little higher so it clears the line.
  */
 @Mixin(AbstractSliderButton.class)
 public abstract class AbstractSliderButtonMixin extends AbstractWidget.WithInactiveMessage {
