@@ -24,14 +24,14 @@ Unser eigener Minecraft Launcher. Basiert auf Prism Launcher, hat also alles was
 
 **Im Spiel** (Fabric 26.3)
 - Dunkler Stahl Look für alle Menüs, Yahu Menü mit **Rechts Shift** und unseren Mods
-- Im Winter: Schnee in allen Menüs und Lichterketten, abschaltbar
+- Im Winter: Schnee und Lichterketten
 - **Crosshair:** pixelgenau, Punkt, Kreis, Arme frei kombinierbar, für PvP
-- **Lyrics:** Karaoke am Himmel, Zeile, Wort für Wort oder Kinetic
+- **Lyrics:** Karaoke am Himmel
 - **Skybox:** Schwarzes Loch, echter Tag, Polarlicht und eigene Bilder
 
 **Design**
 - Alles in einem Fenster, Dialoge öffnen sich als Overlay
-- Fluid Glass: schwebende Glas Flächen über einem dunklen Hintergrund mit violettem Schimmer, scharf auch auf 4K. Umschaltbar auf Black
+- Fluid Glass: schwebendes Glas auf dunklem Hintergrund, scharf auch auf 4K. Umschaltbar auf Black
 - Eigene Titelleiste, neue Instanz auf einer Seite
 
 ---- neue Nachricht ----
