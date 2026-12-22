@@ -112,10 +112,17 @@ void YahuPlayButton::changeEvent(QEvent* event)
     if (event->type() == QEvent::EnabledChange) {
         updateBreathing();
         update();
-    } else if (event->type() == QEvent::ActivationChange) {
-        updateBreathing();
     }
     QAbstractButton::changeEvent(event);
+}
+
+bool YahuPlayButton::event(QEvent* event)
+{
+    // widgets inside a window are told by these two; ActivationChange only reaches the window itself
+    if (event->type() == QEvent::WindowActivate || event->type() == QEvent::WindowDeactivate) {
+        updateBreathing();
+    }
+    return QAbstractButton::event(event);
 }
 
 void YahuPlayButton::showEvent(QShowEvent* event)

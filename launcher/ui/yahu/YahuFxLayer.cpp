@@ -118,7 +118,7 @@ void YahuFxLayer::updateSnow()
         m_flakes.clear();
         update();
     }
-    const bool falls = m_winter && window()->isActiveWindow() && !window()->isMinimized() && !gameRunning();
+    const bool falls = m_winter && window()->isActiveWindow() && !window()->isMinimized();
     if (!falls) {
         m_snowTimer.stop();
         return;
@@ -141,8 +141,12 @@ void YahuFxLayer::updateSnow()
 
 void YahuFxLayer::fall()
 {
-    if (gameRunning()) {
-        m_snowTimer.stop();
+    // while a game runs the snow rests; once a second it looks whether the game is over
+    const int interval = gameRunning() ? 1000 : 40;
+    if (m_snowTimer.interval() != interval) {
+        m_snowTimer.setInterval(interval);
+    }
+    if (interval == 1000) {
         return;
     }
     const qreal seconds = qMin<qreal>(m_snowFrame.restart(), 100.0) / 1000.0;

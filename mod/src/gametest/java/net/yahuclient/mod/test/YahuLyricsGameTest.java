@@ -1,5 +1,9 @@
 package net.yahuclient.mod.test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -31,6 +35,7 @@ public class YahuLyricsGameTest implements FabricClientGameTest {
 			YahuMod.config().skybox.enabled = false;
 			userLook(YahuMod.config().lyrics);
 		});
+		shaderPack(context);
 		try (var world = context.worldBuilder().create()) {
 			var server = world.getServer();
 			server.runCommand("gamemode spectator @a");
@@ -42,6 +47,7 @@ public class YahuLyricsGameTest implements FabricClientGameTest {
 			context.runOnClient(mc -> YahuMod.showTestLyrics(LINE, 1, NEXT, "Orbit Test"));
 			context.waitTicks(60);
 			shot(context, "day-user-kinetic");
+			frameTime(context);
 			// South at yaw zero. The vertical edge at x=0 bisects the word block, 80 blocks away.
 			server.runCommand("fill 0 178 80 68 265 80 minecraft:deepslate_bricks");
 			context.waitTicks(28);
@@ -108,6 +114,52 @@ public class YahuLyricsGameTest implements FabricClientGameTest {
 				YahuMod.config().skybox.enabled = false;
 			});
 		}
+	}
+
+	/** -PyahuShader=pack.zip: with this Iris shader pack turned on (Iris has to be in -PyahuMods). */
+	private static void shaderPack(ClientGameTestContext context) {
+		String zip = System.getProperty("yahu.shader", "");
+		if (zip.isEmpty()) {
+			return;
+		}
+		context.runOnClient(mc -> {
+			try {
+				Path pack = Path.of(zip);
+				Path folder = Files.createDirectories(mc.gameDirectory.toPath().resolve("shaderpacks"));
+				Files.copy(pack, folder.resolve(pack.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+				Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+				Object config = iris.getMethod("getIrisConfig").invoke(null);
+				config.getClass().getMethod("setShaderPackName", String.class).invoke(config, pack.getFileName().toString());
+				config.getClass().getMethod("setShadersEnabled", boolean.class).invoke(config, true);
+				config.getClass().getMethod("save").invoke(config);
+				iris.getMethod("reload").invoke(null);
+			} catch (Exception e) {
+				throw new AssertionError("Couldn't turn the shader pack on", e);
+			}
+		});
+	}
+
+	/** Frames a second without a limit, with the lyrics and without them, twice in turn. Only written to the log. */
+	private static void frameTime(ClientGameTestContext context) {
+		int limit = context.computeOnClient(mc -> {
+			int before = mc.options.framerateLimit().get();
+			mc.options.enableVsync().set(false);
+			mc.options.framerateLimit().set(260);
+			return before;
+		});
+		for (int i = 0; i < 4; i++) {
+			boolean on = i % 2 == 0;
+			context.runOnClient(mc -> YahuMod.config().lyrics.enabled = on);
+			context.waitTicks(50);
+			int fps = context.computeOnClient(mc -> mc.getFps());
+			System.out.printf(java.util.Locale.ROOT, "YAHU FRAMES lyrics %s: %d fps, %.3f ms%n", on ? "on" : "off", fps, 1000.0 / Math.max(1, fps));
+		}
+		context.runOnClient(mc -> {
+			YahuMod.config().lyrics.enabled = true;
+			mc.options.framerateLimit().set(limit);
+			YahuMod.showTestLyrics(LINE, 1, NEXT, "Orbit Test");
+		});
+		context.waitTicks(20);
 	}
 
 	private static void shot(ClientGameTestContext context, String name) {

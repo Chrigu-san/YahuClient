@@ -33,8 +33,7 @@ vec3 rgb(ivec2 packedColor) {
 
 void main() {
     vec4 pos = ModelViewMat * vec4(Position, 1.0);
-    // For an Iris pack, the inverse tangent plane already gives clip coordinates.
-    gl_Position = ColorModulator.a < 0.0 ? vec4(pos.xy, 0.5, 1.0) : ProjMat * pos;
+    gl_Position = ProjMat * pos;
     uv = UV0;
     sung = Color;
     upcoming = rgb(UV1);

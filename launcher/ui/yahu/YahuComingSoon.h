@@ -38,7 +38,7 @@ class YahuComingSoon : public QWidget {
     void leaveEvent(QEvent* event) override;
     void showEvent(QShowEvent* event) override;
     void hideEvent(QHideEvent* event) override;
-    void changeEvent(QEvent* event) override;
+    bool event(QEvent* event) override;
 
    private:
     struct Tile {

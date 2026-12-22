@@ -321,12 +321,13 @@ void YahuHero::hideEvent(QHideEvent* event)
     m_frameTimer.stop();
 }
 
-void YahuHero::changeEvent(QEvent* event)
+bool YahuHero::event(QEvent* event)
 {
-    if (event->type() == QEvent::ActivationChange) {
+    // widgets inside a window are told by these two; ActivationChange only reaches the window itself
+    if (event->type() == QEvent::WindowActivate || event->type() == QEvent::WindowDeactivate) {
         updateRunning();
     }
-    QWidget::changeEvent(event);
+    return QWidget::event(event);
 }
 
 bool YahuHero::eventFilter(QObject* watched, QEvent* event)

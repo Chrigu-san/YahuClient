@@ -386,10 +386,10 @@ public final class Skybox {
 		if (!config.enabled || cube == null || !readyKey.equals(wantedKey) || !problem.isEmpty()) {
 			return false;
 		}
-		if (config.overworldOnly) {
-			return state.skybox == DimensionType.Skybox.OVERWORLD;
-		}
-		return state.skybox != DimensionType.Skybox.NONE;
+		// asked of the dimension itself: sky mods change what the render state says
+		var level = Minecraft.getInstance().level;
+		var sky = level == null ? state.skybox : level.dimensionType().skybox();
+		return config.overworldOnly ? sky == DimensionType.Skybox.OVERWORLD : sky != DimensionType.Skybox.NONE;
 	}
 
 	public static void render(YahuConfig.Skybox config, SkyRenderState state, RenderTarget target) {

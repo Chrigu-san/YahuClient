@@ -209,19 +209,13 @@ bool YahuSidebar::event(QEvent* event)
         }
         return true;
     }
-    return QWidget::event(event);
-}
-
-void YahuSidebar::changeEvent(QEvent* event)
-{
-    if (event->type() == QEvent::ActivationChange) {
-        if (window()->isActiveWindow()) {
-            ensureTicking();
-        } else {
-            m_timer.stop();
-        }
+    // widgets inside a window are told by these two; ActivationChange only reaches the window itself
+    if (event->type() == QEvent::WindowActivate) {
+        ensureTicking();
+    } else if (event->type() == QEvent::WindowDeactivate) {
+        m_timer.stop();
     }
-    QWidget::changeEvent(event);
+    return QWidget::event(event);
 }
 
 void YahuSidebar::mouseMoveEvent(QMouseEvent* event)

@@ -18,6 +18,7 @@
 		"FriendsTabMixin",
 		"FullbrightMixin",
 		"FontTextureMixin",
+		"GameRendererMixin",
 		"GuiGraphicsExtractorMixin",
 		"GuiRenderStateMixin",
 		"GuiTextRenderStateMixin",

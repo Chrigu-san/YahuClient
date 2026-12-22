@@ -2,6 +2,7 @@ package net.yahuclient.mod.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 
 import java.io.IOException;
@@ -172,8 +173,12 @@ public final class YahuConfig {
 	public static YahuConfig load(Path file) {
 		if (Files.isRegularFile(file)) {
 			try {
-				YahuConfig config = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), YahuConfig.class);
+				JsonObject json = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), JsonObject.class);
+				YahuConfig config = GSON.fromJson(json, YahuConfig.class);
 				if (config != null) {
+					if (!json.has("version")) {
+						config.version = 1;  // the first files had none, and would pass for the newest otherwise
+					}
 					config.fillGaps();
 					return config;
 				}

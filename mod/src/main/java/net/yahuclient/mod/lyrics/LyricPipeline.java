@@ -24,18 +24,25 @@ final class LyricPipeline {
 			.addAttribute("UV2", GpuFormat.RG16_SINT)
 			.addAttribute("UV3", GpuFormat.RG32_FLOAT).build();
 	private static final Identifier SHADER = Identifier.fromNamespaceAndPath("yahu", "core/lyrics");
-	static final RenderPipeline PIPELINE = RenderPipeline.builder()
-			.withLocation(Identifier.fromNamespaceAndPath("yahu", "pipeline/lyrics"))
-			.withVertexShader(SHADER).withFragmentShader(SHADER)
-			.withBindGroupLayout(BindGroupLayouts.PROJECTION)
-			.withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-			.withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-			.withVertexBinding(0, FORMAT).withPrimitiveTopology(PrimitiveTopology.QUADS)
-			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
-			.withDepthStencilState(Optional.empty()).withCull(false).build();
+	static final RenderPipeline PIPELINE = pipeline("lyrics").withBindGroupLayout(BindGroupLayouts.SAMPLER0).build();
+	/** On a finished picture: reads the depth (Sampler1, and that of the far land in Sampler2) and leaves out everything but sky. */
+	static final RenderPipeline BEHIND_LAND = pipeline("lyrics_behind_land").withShaderDefine("BEHIND_LAND")
+			.withBindGroupLayout(BindGroupLayouts.SAMPLER0_SAMPLER1_SAMPLER2).build();
+
+	private static RenderPipeline.Builder pipeline(String name) {
+		return RenderPipeline.builder()
+				.withLocation(Identifier.fromNamespaceAndPath("yahu", "pipeline/" + name))
+				.withVertexShader(SHADER).withFragmentShader(SHADER)
+				.withBindGroupLayout(BindGroupLayouts.PROJECTION)
+				.withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+				.withVertexBinding(0, FORMAT).withPrimitiveTopology(PrimitiveTopology.QUADS)
+				.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
+				.withDepthStencilState(Optional.empty()).withCull(false);
+	}
 
 	static void register() {
 		RenderPipelines.register(PIPELINE);
+		RenderPipelines.register(BEHIND_LAND);
 	}
 
 	static int color(int rgb, float alpha) {

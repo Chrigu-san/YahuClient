@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector4f;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -13,15 +14,19 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.textures.FilterMode;
 
 import net.minecraft.client.Minecraft;
 import net.yahuclient.mod.config.YahuConfig;
 
-/** Camera-relative directions on a tangent plane. Only the sky color changes, terrain owns depth. */
+/**
+ * Camera-relative directions on a tangent plane. Normally drawn with the sky, so all land comes on top of it. With an
+ * Iris shader pack in use {@link #draw} only notes that there is a sky, and {@link #drawBehindLand} draws on the
+ * pack's finished picture.
+ */
 public final class SkyWorldRenderer implements LyricsPainter.Sink {
 	private static final SkyWorldRenderer SKY = new SkyWorldRenderer();
-	private static final Vector4f WHITE = new Vector4f(1), TO_LAYER = new Vector4f(1, 1, 1, -1);
-	private final PackSky pack = new PackSky();
+	private static final Vector4f WHITE = new Vector4f(1);
 	private final SkyAnchor anchor = new SkyAnchor();
 	private final LyricsPainter painter = new LyricsPainter();
 	private final Matrix4f plane = new Matrix4f(), quad = new Matrix4f(), clip = new Matrix4f();
@@ -30,6 +35,9 @@ public final class SkyWorldRenderer implements LyricsPainter.Sink {
 	private ByteBufferBuilder bytes;
 	private BufferBuilder builder;
 	private GpuBuffer vertices;
+	private boolean waiting;
+	private long lastSky;
+	private Object level;
 
 	private SkyWorldRenderer() {
 	}
@@ -41,11 +49,10 @@ public final class SkyWorldRenderer implements LyricsPainter.Sink {
 	public static void reset() {
 		SKY.anchor.reset();
 		SKY.painter.reset();
-		SKY.pack.close();
+		SKY.waiting = false;
 	}
 
 	public static void shutdown() {
-		SKY.pack.close();
 		if (SKY.vertices != null) {
 			SKY.vertices.close();
 		}
@@ -56,10 +63,34 @@ public final class SkyWorldRenderer implements LyricsPainter.Sink {
 	}
 
 	public static void draw(RenderTarget target, YahuConfig.Lyrics config, LyricsPainter.Frame frame) {
-		SKY.render(target, config, frame);
+		SKY.lastSky = System.nanoTime();
+		SKY.waiting = PackSky.active();
+		if (!SKY.waiting) {
+			SKY.render(target, RenderSystem.getModelViewMatrixCopy(), false, config, frame);
+		}
 	}
 
-	private void render(RenderTarget target, YahuConfig.Lyrics c, LyricsPainter.Frame frame) {
+	/** Every tick: another world, or no sky for a while, and the next line starts afresh in front of the player. */
+	public static void tick(Object level) {
+		if (SKY.level != level || System.nanoTime() - SKY.lastSky > 500_000_000L) {
+			SKY.level = level;
+			reset();
+		}
+	}
+
+	/** True once after a sky was drawn that a shader pack is still working on. */
+	public static boolean takeWaiting() {
+		boolean was = SKY.waiting;
+		SKY.waiting = false;
+		return was;
+	}
+
+	/** After the shader pack is done with the picture; the depth still is that of the world. */
+	public static void drawBehindLand(RenderTarget target, Matrix4fc view, YahuConfig.Lyrics config, LyricsPainter.Frame frame) {
+		SKY.render(target, new Matrix4f(view), true, config, frame);
+	}
+
+	private void render(RenderTarget target, Matrix4f view, boolean finished, YahuConfig.Lyrics c, LyricsPainter.Frame frame) {
 		if (frame == null && painter.idle()) {
 			if (!Float.isNaN(anchor.yaw())) {
 				reset();
@@ -76,7 +107,6 @@ public final class SkyWorldRenderer implements LyricsPainter.Sink {
 		float limit = horizontal * Math.clamp(c.maxWidth, 20, 100) / (100 * unit);
 		// The origin faces -Z. Rotate into the sky before applying the camera's view rotation.
 		plane.rotationYXZ((float) (Math.PI - Math.toRadians(yaw)), pitch, 0).translate(0, 0, -1).scale(unit, -unit, unit);
-		var view = RenderSystem.getModelViewMatrixCopy();
 		clip.setPerspective(fov, aspect, 0.01f, 10).mul(view);
 		visible.clear();
 		painter.paint(this, c, frame, limit, 0.54f * fov / unit);
@@ -97,16 +127,21 @@ public final class SkyWorldRenderer implements LyricsPainter.Sink {
 			}
 			encoder.writeToBuffer(vertices.slice(0, size), mesh.vertexBuffer());
 		}
-		boolean packed = PackSky.active();
-		var layer = packed ? pack.prepare(target, plane, limit, 0.54f * fov / unit, unit) : null;
-		var transforms = RenderSystem.getDynamicUniforms().writeTransform(packed ? pack.toLayer() : view, packed ? TO_LAYER : WHITE);
+		var transforms = RenderSystem.getDynamicUniforms().writeTransform(view, WHITE);
 		var indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
 		var indexBuffer = indices.getBuffer(visible.size() * 6);
-		try (var pass = packed ? encoder.createRenderPass(() -> "Yahu lyric layer", layer.getColorTextureView(), Optional.of(new Vector4f()))
+		// the depth is read as a texture on a finished picture, so it can't be attached too
+		try (var pass = finished ? encoder.createRenderPass(() -> "Yahu lyrics behind the land", target.getColorTextureView(), Optional.empty())
 				: encoder.createRenderPass(() -> "Yahu sky lyrics", target.getColorTextureView(), Optional.empty(),
 				target.getDepthTextureView(), OptionalDouble.empty())) {
 			RenderSystem.bindDefaultUniforms(pass);
-			pass.setPipeline(RenderSystem.getCompiledPipeline(LyricPipeline.PIPELINE));
+			pass.setPipeline(RenderSystem.getCompiledPipeline(finished ? LyricPipeline.BEHIND_LAND : LyricPipeline.PIPELINE));
+			if (finished) {
+				var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+				var distant = PackSky.distantDepth();
+				pass.setUniform("Sampler1", target.getDepthTextureView(), nearest);
+				pass.setUniform("Sampler2", distant == null ? target.getDepthTextureView() : distant, nearest);
+			}
 			pass.setUniform("DynamicTransforms", transforms);
 			pass.setVertexBuffer(0, vertices.slice());
 			pass.setIndexBuffer(indexBuffer, indices.type());
@@ -115,11 +150,6 @@ public final class SkyWorldRenderer implements LyricsPainter.Sink {
 				pass.setUniform("Sampler0", word.view, word.setup.sampler0());
 				pass.drawIndexed(6, 1, i * 6, 0, 0);
 			}
-		}
-		if (packed) {
-			pack.composite(target, view);
-		} else {
-			pack.close();
 		}
 	}
 

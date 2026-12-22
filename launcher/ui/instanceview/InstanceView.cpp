@@ -197,12 +197,13 @@ bool InstanceView::pulseRunning()
     return any;
 }
 
-void InstanceView::changeEvent(QEvent* event)
+bool InstanceView::event(QEvent* event)
 {
-    if (event->type() == QEvent::ActivationChange && window()->isActiveWindow() && anyInstanceRunning()) {
+    // widgets inside a window are told by these two; ActivationChange only reaches the window itself
+    if (event->type() == QEvent::WindowActivate && anyInstanceRunning()) {
         ensureAnimating();
     }
-    QAbstractItemView::changeEvent(event);
+    return QAbstractItemView::event(event);
 }
 
 void InstanceView::leaveEvent(QEvent* event)

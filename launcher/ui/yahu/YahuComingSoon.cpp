@@ -106,12 +106,13 @@ void YahuComingSoon::hideEvent(QHideEvent* event)
     m_timer.stop();
 }
 
-void YahuComingSoon::changeEvent(QEvent* event)
+bool YahuComingSoon::event(QEvent* event)
 {
-    if (event->type() == QEvent::ActivationChange) {
+    // widgets inside a window are told by these two; ActivationChange only reaches the window itself
+    if (event->type() == QEvent::WindowActivate || event->type() == QEvent::WindowDeactivate) {
         updateRunning();
     }
-    QWidget::changeEvent(event);
+    return QWidget::event(event);
 }
 
 void YahuComingSoon::mouseMoveEvent(QMouseEvent* event)

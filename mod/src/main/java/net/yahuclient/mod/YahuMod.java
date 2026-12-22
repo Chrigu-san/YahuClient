@@ -107,10 +107,27 @@ public class YahuMod implements ClientModInitializer {
 
 	public static void drawSkyLyrics(com.mojang.blaze3d.pipeline.RenderTarget target) {
 		var settings = config().lyrics;
-		if (settings.enabled && settings.mode == LyricsMode.SKY && !Minecraft.getInstance().gui.hud.isHidden()) {
+		var mc = Minecraft.getInstance();
+		if (settings.enabled && settings.mode == LyricsMode.SKY && !mc.gui.hud.isHidden() && hasSky(mc)) {
+			if (mc.gameRenderer.mainCamera().getFluidInCamera() != net.minecraft.world.level.material.FogType.NONE || mc.player != null
+					&& (mc.player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) || mc.player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS))) {
+				return;  // the sky can't be seen from here
+			}
 			SkyWorldRenderer.draw(target, settings, instance.shownLyrics());
 		} else {
 			SkyWorldRenderer.reset();
+		}
+	}
+
+	/** Asked of the dimension itself: sky mods draw a sky in the Nether too, where the lyrics are on the screen. */
+	private static boolean hasSky(Minecraft mc) {
+		return mc.level != null && mc.level.dimensionType().skybox() != net.minecraft.world.level.dimension.DimensionType.Skybox.NONE;
+	}
+
+	/** With an Iris shader pack in use: once the pack is done with the world. */
+	public static void drawSkyLyricsBehindLand(com.mojang.blaze3d.pipeline.RenderTarget target, org.joml.Matrix4fc view) {
+		if (SkyWorldRenderer.takeWaiting()) {
+			SkyWorldRenderer.drawBehindLand(target, view, config().lyrics, instance.shownLyrics());
 		}
 	}
 
@@ -150,6 +167,7 @@ public class YahuMod implements ClientModInitializer {
 			if (!"lyrics".equals(System.getProperty("yahu.test"))) {
 				lyrics.tick(config.lyrics);
 			}
+			SkyWorldRenderer.tick(mc.level);
 			Skybox.update(config.skybox);
 		});
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
@@ -190,7 +208,7 @@ public class YahuMod implements ClientModInitializer {
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(ID, "lyrics"), (g, delta) -> {
 			Minecraft mc = Minecraft.getInstance();
 			if (config.lyrics.enabled && mc.level != null && (config.lyrics.mode == LyricsMode.FOLLOW
-					|| mc.level.dimensionType().skybox() == net.minecraft.world.level.dimension.DimensionType.Skybox.NONE)) {
+					|| !hasSky(mc))) {
 				SkyLyricsRenderer.draw(g, mc.font, config.lyrics, shownLyrics());
 			} else {
 				SkyLyricsRenderer.reset();

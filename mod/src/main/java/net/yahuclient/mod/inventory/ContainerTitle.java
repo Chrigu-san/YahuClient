@@ -4,6 +4,7 @@ import java.util.Locale;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.PlainTextContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -28,8 +29,12 @@ public final class ContainerTitle {
 	private static final int SEARCH = 77;
 	private static final int TEXT = 0xFFE4E7EE, QUIET = 0xFF9EA4B2;
 
-	/** What to draw for a title, worked out once for as long as title, place and GUI scale stay the same. */
-	private record Laid(Component title, int at, int panel, float scale, Component text, int x) {
+	/** What to draw for a title, worked out once for as long as title, place, GUI scale, language and font stay the same. */
+	private record Laid(Component title, int at, int panel, float scale, Language language, boolean smooth, Component text, int x) {
+		boolean fits(Component title, int at, int panel) {
+			return this.at == at && this.panel == panel && scale == Draw.scale() && language == Language.getInstance() && smooth == smooth()
+					&& title.equals(this.title);
+		}
 	}
 
 	private static Laid last;
@@ -55,7 +60,7 @@ public final class ContainerTitle {
 			panel = SEARCH + MARGIN;
 		}
 		Laid laid = last;
-		if (laid == null || laid.at != x || laid.panel != panel || laid.scale != Draw.scale() || !title.equals(laid.title)) {
+		if (laid == null || !laid.fits(title, x, panel)) {
 			laid = last = lay(font, title, x, panel);
 		}
 		Steel.bar(g, laid.x - BAR - GAP, y - 0.33f, BAR, 8.33f, 1f);
@@ -69,7 +74,7 @@ public final class ContainerTitle {
 			return;
 		}
 		Laid laid = last;
-		if (laid == null || laid.at != x || laid.panel != -room || laid.scale != Draw.scale() || !title.equals(laid.title)) {
+		if (laid == null || !laid.fits(title, x, -room)) {
 			Component big = capitals(title);
 			int width = font.width(title), bigWidth = font.width(big);
 			boolean fits = bigWidth + BAR + GAP <= room;
@@ -81,7 +86,11 @@ public final class ContainerTitle {
 
 	private static Component capitals(Component title) {
 		String upper = title.getString().toUpperCase(Locale.ROOT);
-		return Look.on() && MenuFont.active() ? Theme.bold(upper) : Component.literal(upper);
+		return smooth() ? Theme.bold(upper) : Component.literal(upper);
+	}
+
+	private static boolean smooth() {
+		return Look.on() && MenuFont.active();
 	}
 
 	/** The label over the player's own slots: quieter than the title. */
@@ -105,7 +114,7 @@ public final class ContainerTitle {
 	}
 
 	private static Laid laid(Component title, int at, int panel, Component text, int x) {
-		return new Laid(title, at, panel, Draw.scale(), text, x);
+		return new Laid(title, at, panel, Draw.scale(), Language.getInstance(), smooth(), text, x);
 	}
 
 	/** Whether Minecraft put a title of this width in the middle of its panel (furnace, brewing stand, dispenser...). */
