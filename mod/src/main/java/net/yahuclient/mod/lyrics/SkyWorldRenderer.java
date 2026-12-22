@@ -1,103 +1,150 @@
 package net.yahuclient.mod.lyrics;
 
-import org.joml.Quaternionf;
+import java.util.ArrayList;
+import java.util.Optional;
+import java.util.OptionalDouble;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.network.chat.Component;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+
+import net.minecraft.client.Minecraft;
 import net.yahuclient.mod.config.YahuConfig;
 
-/**
- * The lyrics as a big sign hung in the sky, like a cloud: at a fixed compass direction (SkyAnchor) and a fixed height above
- * the horizon, far away, facing the player. It is placed relative to the camera, so walking doesn't bring it closer, and
- * turning the camera leaves it where it is. What is drawn and how it moves comes from LyricsPainter.
- */
-public final class SkyWorldRenderer {
-	// blocks away: near enough that even a short render distance's fog doesn't reach it; the size is scaled to match
-	private static final float DISTANCE = 20f;
-	private static final int FULL_BRIGHT = 0xF000F0;
-	// how far behind the text its outline sits, in font pixels (negative is away from the player here)
-	static float OUTLINE_DEPTH = Float.parseFloat(System.getProperty("yahu.outlineDepth", "-0.6"));
+/** Camera-relative directions on a tangent plane. Only the sky color changes, terrain owns depth. */
+public final class SkyWorldRenderer implements LyricsPainter.Sink {
+	private static final SkyWorldRenderer SKY = new SkyWorldRenderer();
+	private static final Vector4f WHITE = new Vector4f(1), TO_LAYER = new Vector4f(1, 1, 1, -1);
+	private final PackSky pack = new PackSky();
+	private final SkyAnchor anchor = new SkyAnchor();
+	private final LyricsPainter painter = new LyricsPainter();
+	private final Matrix4f plane = new Matrix4f(), quad = new Matrix4f(), clip = new Matrix4f();
+	private final ArrayList<WordTexture> visible = new ArrayList<>();
+	private float unit;
+	private ByteBufferBuilder bytes;
+	private BufferBuilder builder;
+	private GpuBuffer vertices;
 
 	private SkyWorldRenderer() {
 	}
 
-	/**
-	 * @param yaw       compass direction of the lyrics, in Minecraft yaw degrees
-	 * @param lineAgeMs how long the current line has been up, for the block's own fade-in
-	 */
-	public static void draw(PoseStack pose, SubmitNodeCollector out, Font font, YahuConfig.Lyrics config, float yaw, LyricsPainter.Frame frame,
-			long lineAgeMs) {
-		float elevation = SkyLyricsRenderer.elevation(config.height) + 6;  // a little higher than on screen: it is the sky
-		double yawRad = Math.toRadians(yaw), elevRad = Math.toRadians(elevation);
-		float x = (float) (-Math.sin(yawRad) * Math.cos(elevRad) * DISTANCE);
-		float y = (float) (Math.sin(elevRad) * DISTANCE);
-		float z = (float) (Math.cos(yawRad) * Math.cos(elevRad) * DISTANCE);
-
-		float appear = Math.min(1f, lineAgeMs / 280f);
-		float ease = 1f - (1f - appear) * (1f - appear) * (1f - appear);
-		float scale = DISTANCE * 0.011f * Math.max(0.5f, Math.min(2.5f, config.scale)) * (0.94f + 0.06f * ease);
-
-		pose.pushPose();
-		pose.translate(x, y, z);
-		// face the player the way a camera at the player looking at this spot would see it
-		pose.rotate(new Quaternionf().rotationYXZ((float) (Math.PI - yawRad), (float) elevRad, 0f));
-		pose.scale(scale, -scale, scale);
-		// how many font pixels fit the share of the view: one font pixel spans 0.011 radians times the size setting
-		var mc = net.minecraft.client.Minecraft.getInstance();
-		double vFov = Math.toRadians(mc.gameRenderer.mainCamera().getFov());
-		double aspect = mc.getWindow().getWidth() / (double) Math.max(1, mc.getWindow().getHeight());
-		double hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-		float perPixel = 0.011f * Math.max(0.5f, Math.min(2.5f, config.scale));
-		float maxWidth = (float) (hFov * Math.max(20, Math.min(100, config.maxWidth)) / 100.0 / perPixel);
-		// one font pixel spans perPixel radians: on screen that many pixels (for the sharpness tier)
-		LyricsPainter.screenScale = (float) (perPixel * mc.getWindow().getHeight() / vFov);
-		LyricsPainter.paint(new WorldSink(pose, out, font), font, config, frame, maxWidth);
-		pose.popPose();
+	public static void register() {
+		LyricPipeline.register();
 	}
 
-	/** Text in the world: outline copies behind, the text itself pulled slightly forward so they never flicker. */
-	static final class WorldSink implements LyricsPainter.Sink {
-		private final PoseStack pose;
-		private final SubmitNodeCollector out;
-		private final Font font;
+	public static void reset() {
+		SKY.anchor.reset();
+		SKY.painter.reset();
+		SKY.pack.close();
+	}
 
-		WorldSink(PoseStack pose, SubmitNodeCollector out, Font font) {
-			this.pose = pose;
-			this.out = out;
-			this.font = font;
+	public static void shutdown() {
+		SKY.pack.close();
+		if (SKY.vertices != null) {
+			SKY.vertices.close();
+		}
+		if (SKY.bytes != null) {
+			SKY.bytes.close();
+		}
+		WordTexture.shutdown();
+	}
+
+	public static void draw(RenderTarget target, YahuConfig.Lyrics config, LyricsPainter.Frame frame) {
+		SKY.render(target, config, frame);
+	}
+
+	private void render(RenderTarget target, YahuConfig.Lyrics c, LyricsPainter.Frame frame) {
+		if (frame == null && painter.idle()) {
+			if (!Float.isNaN(anchor.yaw())) {
+				reset();
+			}
+			return;
+		}
+		var camera = Minecraft.getInstance().gameRenderer.mainCamera();
+		float yaw = anchor.update(camera.yRot(), frame == null ? null : frame.lineKey());
+		float pitch = (float) Math.toRadians(SkyLyricsRenderer.elevation(c.height));
+		float aspect = target.width / (float) Math.max(1, target.height);
+		float fov = (float) Math.toRadians(Math.clamp(camera.getFov(), 1, 170));
+		float horizontal = (float) (2 * Math.atan(Math.tan(fov / 2) * aspect));
+		unit = 0.011f * Math.clamp(c.scale, 0.5f, 2.5f);
+		float limit = horizontal * Math.clamp(c.maxWidth, 20, 100) / (100 * unit);
+		// The origin faces -Z. Rotate into the sky before applying the camera's view rotation.
+		plane.rotationYXZ((float) (Math.PI - Math.toRadians(yaw)), pitch, 0).translate(0, 0, -1).scale(unit, -unit, unit);
+		var view = RenderSystem.getModelViewMatrixCopy();
+		clip.setPerspective(fov, aspect, 0.01f, 10).mul(view);
+		visible.clear();
+		painter.paint(this, c, frame, limit, 0.54f * fov / unit);
+		if (visible.isEmpty()) {
+			return;
 		}
 
-		@Override
-		public void text(Component text, float cx, float cy, float scale, float rotation, int color, int outlineColor, float outlineWidth) {
-			if ((color >>> 24) < 4) {
-				return;
-			}
-			var sequence = text.getVisualOrderText();
-			float w = font.width(text);
-			pose.pushPose();
-			pose.translate(cx, cy, 0);
-			if (rotation != 0) {
-				pose.rotate(Axis.ZP.rotationDegrees(rotation));
-			}
-			pose.scale(scale, scale, scale);
-			float x = -w / 2f, y = -font.lineHeight / 2f;
-			// the outline copies sit a little behind the text, not in the same plane: copies in one plane fight over the
-			// same depth and flicker as the camera moves
-			float[] ring = OutlineRing.offsets(outlineWidth);
-			if (ring.length > 0) {
-				pose.pushPose();
-				pose.translate(0, 0, OUTLINE_DEPTH);
-				for (int i = 0; i < ring.length; i += 2) {
-					out.submitText(pose, x + ring[i], y + ring[i + 1], sequence, false, Font.DisplayMode.NORMAL, FULL_BRIGHT, outlineColor, 0, 0);
+		var device = RenderSystem.getDevice();
+		var encoder = device.createCommandEncoder();
+		try (var mesh = builder.buildOrThrow()) {
+			builder = null;
+			int size = mesh.vertexBuffer().remaining();
+			if (vertices == null || vertices.size() < size) {
+				if (vertices != null) {
+					vertices.close();
 				}
-				pose.popPose();
+				vertices = device.createBuffer(() -> "Yahu lyrics", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, Math.max(4096, size));
 			}
-			out.submitText(pose, x, y, sequence, false, Font.DisplayMode.POLYGON_OFFSET, FULL_BRIGHT, color, 0, 0);
-			pose.popPose();
+			encoder.writeToBuffer(vertices.slice(0, size), mesh.vertexBuffer());
+		}
+		boolean packed = PackSky.active();
+		var layer = packed ? pack.prepare(target, plane, limit, 0.54f * fov / unit, unit) : null;
+		var transforms = RenderSystem.getDynamicUniforms().writeTransform(packed ? pack.toLayer() : view, packed ? TO_LAYER : WHITE);
+		var indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+		var indexBuffer = indices.getBuffer(visible.size() * 6);
+		try (var pass = packed ? encoder.createRenderPass(() -> "Yahu lyric layer", layer.getColorTextureView(), Optional.of(new Vector4f()))
+				: encoder.createRenderPass(() -> "Yahu sky lyrics", target.getColorTextureView(), Optional.empty(),
+				target.getDepthTextureView(), OptionalDouble.empty())) {
+			RenderSystem.bindDefaultUniforms(pass);
+			pass.setPipeline(RenderSystem.getCompiledPipeline(LyricPipeline.PIPELINE));
+			pass.setUniform("DynamicTransforms", transforms);
+			pass.setVertexBuffer(0, vertices.slice());
+			pass.setIndexBuffer(indexBuffer, indices.type());
+			for (int i = 0; i < visible.size(); i++) {
+				var word = visible.get(i);
+				pass.setUniform("Sampler0", word.view, word.setup.sampler0());
+				pass.drawIndexed(6, 1, i * 6, 0, 0);
+			}
+		}
+		if (packed) {
+			pack.composite(target, view);
+		} else {
+			pack.close();
+		}
+	}
+
+	@Override
+	public void word(WordTexture word, float x, float y, float scale, float rotation, int sung, int upcoming, float progress,
+			int rim, float outline, float alpha) {
+		quad.set(plane).translate(x, y, 0).rotateZ((float) Math.toRadians(rotation)).scale(scale * word.w, scale * word.h, 1);
+		float radius = 0.5f * scale * unit * (word.w + word.h);
+		if (quad.m31() + 0.5f * (Math.abs(quad.m01()) + Math.abs(quad.m11())) <= 0
+				|| !clip.testSphere(quad.m30(), quad.m31(), quad.m32(), radius)) {
+			return;
+		}
+		if (builder == null) {
+			if (bytes == null) {
+				bytes = new ByteBufferBuilder(4096);
+			}
+			builder = new BufferBuilder(bytes, PrimitiveTopology.QUADS, LyricPipeline.FORMAT);
+		}
+		visible.add(word);
+		int color = LyricPipeline.color(sung, alpha);
+		float sweep = LyricPipeline.sweep(word, progress);
+		for (int i = 0; i < 4; i++) {
+			float u = i >= 2 ? 1 : 0, v = i == 1 || i == 2 ? 1 : 0;
+			builder.addVertex(quad, u - 0.5f, v - 0.5f, 0);
+			LyricPipeline.attributes(builder, u, v, color, upcoming, rim, sweep, outline);
 		}
 	}
 }

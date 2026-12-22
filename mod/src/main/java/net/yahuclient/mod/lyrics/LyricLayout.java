@@ -6,140 +6,92 @@ import java.util.function.ToIntFunction;
 
 import net.yahuclient.mod.config.LyricsStyle;
 
-/**
- * Places the words of a line, in font pixels around (0, 0): wrapped into centered rows no wider than the maximum (so a long
- * line never runs off), or for the kinetic style stacked like a poster, each word with its own size and tilt.
- *
- * The kinetic look is chosen from the line's text, so the same line always looks the same and nothing jumps while it plays.
- */
+/** Word centers in lyric pixels, relative to the center of the whole block. */
 public final class LyricLayout {
-	/** A placed word: its center, size and tilt. */
 	public record Placed(String text, int index, float x, float y, float scale, float rotation) {
 	}
 
 	public record Layout(List<Placed> words, float width, float height) {
 	}
 
-	// the kinetic rhythm: sizes and tilts that repeat in a pattern picked per line
-	private static final float[] SIZES = { 1.55f, 0.85f, 1.15f, 0.75f, 1.3f, 0.95f };
-	private static final float[] TILTS = { -6f, 4f, 0f, 7f, -3f, 2f };
+	record Ink(String text, float width, float height, float baseline) {
+	}
+
+	private record Box(float size, float angle, float width, float above, float below) {
+	}
+
+	private static final float[] SIZES = {1.32f, 0.88f, 1.05f, 0.82f, 1.19f, 0.94f};
+	private static final float[] TILTS = {-2.8f, 1.5f, -0.5f, 2.3f, -1.7f, 0.8f};
 
 	private LyricLayout() {
 	}
 
 	public static Layout layout(List<String> words, LyricsStyle style, ToIntFunction<String> width, int lineHeight, int maxWidth) {
-		return style == LyricsStyle.KINETIC ? kinetic(words, width, lineHeight, maxWidth) : rows(words, width, lineHeight, maxWidth);
+		Ink[] ink = new Ink[words.size()];
+		for (int i = 0; i < ink.length; i++) {
+			String word = words.get(i);
+			ink[i] = new Ink(word, width.applyAsInt(word), lineHeight, 0);
+		}
+		return arrange(ink, style, 0, maxWidth);
 	}
 
-	private record Row(List<Integer> words, float width, float height) {
-	}
+	static Layout arrange(Ink[] words, LyricsStyle style, float outline, float limit) {
+		boolean poster = style == LyricsStyle.KINETIC;
+		float gap = poster ? 2.2f : 2.6f;
+		int seed = 1;
+		for (Ink word : words) {
+			seed = 31 * seed + word.text.hashCode();
+		}
+		int rhythm = Math.floorMod(seed, SIZES.length);
+		Box[] boxes = new Box[words.length];
+		for (int i = 0; i < words.length; i++) {
+			Ink word = words[i];
+			int beat = (rhythm + i) % SIZES.length;
+			float size = poster ? SIZES[beat] : 1;
+			if (word.text.length() <= 2) {
+				size = Math.min(1, size);
+			}
+			float angle = poster ? TILTS[beat] : 0;
+			double radians = Math.toRadians(Math.abs(angle));
+			float c = (float) Math.cos(radians), s = (float) Math.sin(radians);
+			float w = word.width + 2 * outline, h = word.height + 2 * outline;
+			// Include the spring's peak in the rotated envelope, so even adjacent long words have clearance.
+			float peak = style == LyricsStyle.LINE ? 1 : 1.04f;
+			float span = (c * w + s * h) * peak;
+			size = Math.min(size, limit / span);
+			float half = (s * w + c * h) * size * peak * 0.5f;
+			float baseline = poster ? 0 : word.baseline * size;
+			boxes[i] = new Box(size, angle, span * size, half + baseline, half - baseline);
+		}
 
-	/** Plain rows: words left to right with a space between, wrapped before the maximum width, each row centered. */
-	static Layout rows(List<String> words, ToIntFunction<String> width, int lineHeight, int maxWidth) {
-		int space = width.applyAsInt(" ");
-		List<List<Integer>> rows = new ArrayList<>();
-		List<Integer> row = new ArrayList<>();
-		float rowWidth = 0;
-		for (int i = 0; i < words.size(); i++) {
-			int w = width.applyAsInt(words.get(i));
-			float next = row.isEmpty() ? w : rowWidth + space + w;
-			if (!row.isEmpty() && next > maxWidth) {
-				rows.add(row);
-				row = new ArrayList<>();
-				next = w;
+		List<Placed> result = new ArrayList<>(words.length);
+		float y = 0, widest = 0;
+		for (int start = 0; start < boxes.length;) {
+			float width = 0, above = 0, below = 0;
+			int end = start;
+			while (end < boxes.length) {
+				Box b = boxes[end];
+				if (end > start && (width + gap + b.width > limit || (poster && end - start == 3))) {
+					break;
+				}
+				width += (end == start ? 0 : gap) + b.width;
+				above = Math.max(above, b.above);
+				below = Math.max(below, b.below);
+				end++;
 			}
-			row.add(i);
-			rowWidth = next;
-		}
-		if (!row.isEmpty()) {
-			rows.add(row);
-		}
-		List<Placed> placed = new ArrayList<>();
-		float rowStep = lineHeight + 3;
-		float height = rows.size() * rowStep - 3;
-		float widest = 0;
-		for (int r = 0; r < rows.size(); r++) {
-			List<Integer> ids = rows.get(r);
-			float total = -space;
-			for (int id : ids) {
-				total += width.applyAsInt(words.get(id)) + space;
+			float x = -width / 2;
+			for (int i = start; i < end; i++) {
+				Box b = boxes[i];
+				float center = poster ? (above + below) / 2 : above - words[i].baseline * b.size;
+				result.add(new Placed(words[i].text, i, x + b.width / 2, y + center, b.size, b.angle));
+				x += b.width + gap;
 			}
-			widest = Math.max(widest, total);
-			float x = -total / 2;
-			float y = -height / 2 + r * rowStep + lineHeight / 2f;
-			for (int id : ids) {
-				int w = width.applyAsInt(words.get(id));
-				placed.add(new Placed(words.get(id), id, x + w / 2f, y, 1f, 0f));
-				x += w + space;
-			}
+			widest = Math.max(widest, width);
+			y += above + below + (end < boxes.length ? gap : 0);
+			start = end;
 		}
-		return new Layout(placed, widest, Math.max(0, height));
-	}
-
-	/**
-	 * The poster: words get sizes and tilts from a pattern; a big word takes a row of its own, small ones share a row, and the
-	 * rows stack downwards, centered, each nudged a little sideways so the block doesn't look like a table.
-	 */
-	static Layout kinetic(List<String> words, ToIntFunction<String> width, int lineHeight, int maxWidth) {
-		int seed = Math.abs(String.join(" ", words).hashCode());
-		int space = width.applyAsInt(" ");
-		float rowLimit = maxWidth * 0.8f;
-		List<Row> rows = new ArrayList<>();
-		List<Integer> current = new ArrayList<>();
-		float rowWidth = 0, rowHeight = 0;
-		float[] scales = new float[words.size()];
-		float[] tilts = new float[words.size()];
-		for (int i = 0; i < words.size(); i++) {
-			float s = SIZES[(seed + i) % SIZES.length];
-			// short filler words ("a", "to") never get the biggest size
-			if (words.get(i).length() <= 2) {
-				s = Math.min(s, 1.0f);
-			}
-			scales[i] = s;
-			tilts[i] = TILTS[(seed / 7 + i) % TILTS.length];
-			float w = width.applyAsInt(words.get(i)) * s;
-			boolean big = s >= 1.5f;
-			boolean fits = current.isEmpty() || rowWidth + space * s + w <= rowLimit;
-			if (!current.isEmpty() && (big || !fits)) {
-				rows.add(new Row(current, rowWidth, rowHeight));
-				current = new ArrayList<>();
-				rowWidth = 0;
-				rowHeight = 0;
-			}
-			rowWidth = current.isEmpty() ? w : rowWidth + space * s + w;
-			rowHeight = Math.max(rowHeight, lineHeight * s);
-			current.add(i);
-			if (big) {
-				rows.add(new Row(current, rowWidth, rowHeight));
-				current = new ArrayList<>();
-				rowWidth = 0;
-				rowHeight = 0;
-			}
-		}
-		if (!current.isEmpty()) {
-			rows.add(new Row(current, rowWidth, rowHeight));
-		}
-		float total = 0;
-		for (Row r : rows) {
-			total += r.height() + 2;
-		}
-		total = Math.max(0, total - 2);
-		List<Placed> placed = new ArrayList<>();
-		float y = -total / 2;
-		float widest = 0;
-		for (int r = 0; r < rows.size(); r++) {
-			Row row = rows.get(r);
-			float nudge = ((seed >> r) % 3 - 1) * 6f;
-			float x = -row.width() / 2 + nudge;
-			widest = Math.max(widest, row.width() + Math.abs(nudge) * 2);
-			for (int id : row.words()) {
-				float s = scales[id];
-				float w = width.applyAsInt(words.get(id)) * s;
-				placed.add(new Placed(words.get(id), id, x + w / 2f, y + row.height() / 2f, s, tilts[id]));
-				x += w + space * s;
-			}
-			y += row.height() + 2;
-		}
-		return new Layout(placed, widest, total);
+		float half = y / 2;
+		result.replaceAll(p -> new Placed(p.text, p.index, p.x, p.y - half, p.scale, p.rotation));
+		return new Layout(result, widest, y);
 	}
 }

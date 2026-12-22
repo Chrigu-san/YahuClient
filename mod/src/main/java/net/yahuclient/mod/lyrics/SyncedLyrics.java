@@ -38,6 +38,8 @@ public final class SyncedLyrics {
 	private static final double SUNG_SHARE = 0.85;
 
 	private final List<Line> lines;
+	private Line timedLine;
+	private List<Word> times;
 
 	private SyncedLyrics(List<Line> lines) {
 		this.lines = lines;
@@ -140,14 +142,16 @@ public final class SyncedLyrics {
 
 	/** What is sung at this point of the song. Empty lines (instrumental parts) count as "nothing", so they hide the text. */
 	public Moment at(long positionMs) {
-		int index = -1;
-		for (int i = 0; i < lines.size(); i++) {
-			if (lines.get(i).startMs() <= positionMs) {
-				index = i;
+		int low = 0, high = lines.size();
+		while (low < high) {
+			int mid = (low + high) >>> 1;
+			if (lines.get(mid).startMs() <= positionMs) {
+				low = mid + 1;
 			} else {
-				break;
+				high = mid;
 			}
 		}
+		int index = low - 1;
 		Line next = index + 1 < lines.size() ? lines.get(index + 1) : null;
 		if (index < 0) {
 			return new Moment(null, 0, next, positionMs, List.of());
@@ -159,6 +163,10 @@ public final class SyncedLyrics {
 		}
 		double length = Math.max(1, (end - current.startMs()) * SUNG_SHARE);
 		double progress = Math.min(1.0, (positionMs - current.startMs()) / length);
-		return new Moment(current, progress, next, positionMs, wordTimes(current, end));
+		if (current != timedLine) {
+			times = List.copyOf(wordTimes(current, end));
+			timedLine = current;
+		}
+		return new Moment(current, progress, next, positionMs, times);
 	}
 }

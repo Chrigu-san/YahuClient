@@ -13,7 +13,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -36,14 +35,12 @@ import net.yahuclient.mod.config.YahuConfig;
 import net.yahuclient.mod.crosshair.CrosshairRenderer;
 import net.yahuclient.mod.lyrics.LyricsController;
 import net.yahuclient.mod.lyrics.LyricsPainter;
-import net.yahuclient.mod.lyrics.SkyAnchor;
 import net.yahuclient.mod.lyrics.SkyLyricsRenderer;
 import net.yahuclient.mod.lyrics.SkyWorldRenderer;
 import net.yahuclient.mod.lyrics.SyncedLyrics;
 import net.yahuclient.mod.skybox.Skybox;
 import net.yahuclient.mod.ui.BlockWidgets;
 import net.yahuclient.mod.ui.Control;
-import net.yahuclient.mod.ui.Draw;
 import net.yahuclient.mod.ui.ModEntry;
 import net.yahuclient.mod.ui.Theme;
 import net.yahuclient.mod.ui.YahuScreen;
@@ -66,9 +63,9 @@ public class YahuMod implements ClientModInitializer {
 	private boolean sneaking;
 	private LyricsController lyrics;
 
-	private final SkyAnchor skyAnchor = new SkyAnchor();
-	private Object shownLineKey;
-	private long lineShownAtMs;
+	private Object titleLine;
+	private String lyricTitle;
+	private final List<SyncedLyrics.Word> previewWords = SyncedLyrics.wordTimes(new SyncedLyrics.Line(0, "violet tides beneath the moon"), 4000);
 	private long lastHitMs;
 
 	/**
@@ -99,9 +96,22 @@ public class YahuMod implements ClientModInitializer {
 		if (moment == null || moment.current() == null) {
 			return null;
 		}
-		var song = lyrics.song();
+		if (titleLine != moment.current()) {
+			titleLine = moment.current();
+			var song = lyrics.song();
+			lyricTitle = song != null ? song.title() + " – " + song.artist() : null;
+		}
 		return new LyricsPainter.Frame(moment.words(), moment.positionMs(), moment.progress(), moment.next() != null ? moment.next().text() : null,
-				song != null ? song.title() + " – " + song.artist() : null, moment.current());
+				lyricTitle, moment.current());
+	}
+
+	public static void drawSkyLyrics(com.mojang.blaze3d.pipeline.RenderTarget target) {
+		var settings = config().lyrics;
+		if (settings.enabled && settings.mode == LyricsMode.SKY && !Minecraft.getInstance().gui.hud.isHidden()) {
+			SkyWorldRenderer.draw(target, settings, instance.shownLyrics());
+		} else {
+			SkyWorldRenderer.reset();
+		}
 	}
 
 	/** The running mod's settings; the in-game tests change them directly. */
@@ -112,6 +122,7 @@ public class YahuMod implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		instance = this;
+		SkyWorldRenderer.register();
 		configFile = FabricLoader.getInstance().getConfigDir().resolve("yahu.json");
 		config = YahuConfig.load(configFile);
 		if (config.menu.classicPanorama) {
@@ -136,11 +147,14 @@ public class YahuMod implements ClientModInitializer {
 			while (menuKey.consumeClick()) {
 				openMenu(mc, null);
 			}
-			lyrics.tick(config.lyrics);
+			if (!"lyrics".equals(System.getProperty("yahu.test"))) {
+				lyrics.tick(config.lyrics);
+			}
 			Skybox.update(config.skybox);
 		});
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
 			lyrics.shutdown();
+			SkyWorldRenderer.shutdown();
 			endZoom(mc);
 		});
 
@@ -172,30 +186,15 @@ public class YahuMod implements ClientModInitializer {
 			return InteractionResult.PASS;
 		});
 
-		// lyrics on the screen: only in the "follow view" mode
+		// Dimensions without a sky never schedule a sky pass.
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(ID, "lyrics"), (g, delta) -> {
-			LyricsPainter.Frame frame = shownLyrics();
-			if (frame == null || config.lyrics.mode != LyricsMode.FOLLOW) {
-				return;
-			}
-			SkyLyricsRenderer.draw(g, Minecraft.getInstance().font, config.lyrics, frame);
-		});
-
-		// lyrics in the sky: the default, fixed in place like a cloud
-		LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
 			Minecraft mc = Minecraft.getInstance();
-			LyricsPainter.Frame frame = shownLyrics();
-			if (frame == null || config.lyrics.mode != LyricsMode.SKY || mc.gui.hud.isHidden()) {
-				skyAnchor.reset();
-				return;
+			if (config.lyrics.enabled && mc.level != null && (config.lyrics.mode == LyricsMode.FOLLOW
+					|| mc.level.dimensionType().skybox() == net.minecraft.world.level.dimension.DimensionType.Skybox.NONE)) {
+				SkyLyricsRenderer.draw(g, mc.font, config.lyrics, shownLyrics());
+			} else {
+				SkyLyricsRenderer.reset();
 			}
-			float yaw = skyAnchor.update(mc.gameRenderer.mainCamera().yRot(), frame.lineKey());
-			if (frame.lineKey() != shownLineKey) {
-				shownLineKey = frame.lineKey();
-				lineShownAtMs = System.currentTimeMillis();
-			}
-			SkyWorldRenderer.draw(context.poseStack(), context.submitNodeCollector(), mc.font, config.lyrics, yaw, frame,
-					System.currentTimeMillis() - lineShownAtMs);
 		});
 
 		// a "Yahu Mods" button at the top of the title screen and the pause menu, and Right Shift works there too
@@ -530,13 +529,13 @@ public class YahuMod implements ClientModInitializer {
 				Control.Slider.ints("Pop", 0, 100, "%", () -> l.popStrength, v -> l.popStrength = v),
 				new Control.Section("Looks"),
 				new Control.Buttons("Presets", List.of(
-						new Control.Buttons.Action("Clean", () -> look(l, LyricsFont.INSTRUMENT, false, 0xFFFFFFFF, 0xFFFFFFFF, false, 0xFF9AA3B5, 0.5f, 0xFF0B0E14)),
-						new Control.Buttons.Action("Neon", () -> look(l, LyricsFont.RIGHTEOUS, false, 0xFF3FD5F2, 0xFFB46CFF, true, 0xFFE8E6FF, 0.75f, 0xFF140A2A)),
-						new Control.Buttons.Action("Sunset", () -> look(l, LyricsFont.BEBAS, true, 0xFFFF8A5B, 0xFFFF4F9A, true, 0xFFFFE9D6, 0.5f, 0xFF2A0F1F)),
-						new Control.Buttons.Action("Poster", () -> look(l, LyricsFont.ARCHIVO, true, 0xFFFFE14D, 0xFFFFE14D, false, 0xFFFFFFFF, 1f, 0xFF000000)),
-						new Control.Buttons.Action("Dreamy", () -> look(l, LyricsFont.PACIFICO, false, 0xFFFFB3D9, 0xFFB3C7FF, true, 0xFFFFFFFF, 0.5f, 0xFF2B1A3A)),
-						new Control.Buttons.Action("Arcade", () -> look(l, LyricsFont.BUNGEE, true, 0xFF7CFF6B, 0xFF3FD5F2, true, 0xFFFFFFFF, 0.75f, 0xFF0A0A0A)),
-						new Control.Buttons.Action("Retro", () -> look(l, LyricsFont.PIXEL, true, 0xFFFFD84A, 0xFFFF8A3D, true, 0xFFFFFFFF, 1f, 0xFF000000)))),
+						new Control.Buttons.Action("Clean", () -> look(l, LyricsFont.INSTRUMENT, false, 0xFFFFFFFF, 0xFFFFFFFF, false, 0xFFB4B0C8, 0.5f, 0xFF0B0E14)),
+						new Control.Buttons.Action("Neon", () -> look(l, LyricsFont.RIGHTEOUS, false, 0xFF86E8EE, 0xFFB18CFF, true, 0xFFE8E6FF, 0.75f, 0xFF140A2A)),
+						new Control.Buttons.Action("Sunset", () -> look(l, LyricsFont.BEBAS, true, 0xFFFF91AB, 0xFFB18DFF, true, 0xFFE7DEFB, 0.5f, 0xFF2A0F1F)),
+						new Control.Buttons.Action("Poster", () -> look(l, LyricsFont.ARCHIVO, true, 0xFFBDA3FF, 0xFFBDA3FF, false, 0xFFFFFFFF, 1f, 0xFF000000)),
+						new Control.Buttons.Action("Dreamy", () -> look(l, LyricsFont.PACIFICO, false, 0xFFFFA3CD, 0xFFC3ACFF, true, 0xFFFFFFFF, 0.5f, 0xFF2B1A3A)),
+						new Control.Buttons.Action("Arcade", () -> look(l, LyricsFont.BUNGEE, true, 0xFF9CFFDB, 0xFF86E8EE, true, 0xFFFFFFFF, 0.75f, 0xFF0A0A0A)),
+						new Control.Buttons.Action("Retro", () -> look(l, LyricsFont.PIXEL, true, 0xFFE1CAFF, 0xFF9486FF, true, 0xFFFFFFFF, 1f, 0xFF000000)))),
 				new Control.Section("Text"),
 				new Control.Slider("Outline", 0, 3, 0.25, v -> v <= 0 ? "Off" : String.format(java.util.Locale.ROOT, "%.2f px", v), () -> l.outline,
 						v -> l.outline = v.floatValue()),
@@ -553,12 +552,10 @@ public class YahuMod implements ClientModInitializer {
 		return new ModEntry("Lyrics", "Karaoke in the sky", "The song you are playing, sung along in the sky: line by line, word by word or as a kinetic poster.",
 				Theme.ACCENT, "♪", () -> l.enabled, v -> l.enabled = v, controls,
 				(g, font, x, y, w, h) -> {
-					g.fillGradient(x, y, x + w, y + h, 0xFF1A1F4A, 0xFF5A2F6E);
-					Draw.glow(g, x + w * 0.8f, y + h * 0.9f, h, Theme.alpha(0xFFFF9A5A, 0.35f));
-					double t = (System.currentTimeMillis() % 5200) / 4400.0;
-					var frame = sampleFrame("your words land here one by one", Math.min(1, t), "and the next line waits below", "Song – Artist");
-					float scale = l.style == LyricsStyle.KINETIC ? 0.75f : 0.9f;
-					SkyLyricsRenderer.drawAt(g, font, previewCopy(l), frame, x + w / 2f, y + h / 2f, scale, w);
+					g.fillGradient(x, y, x + w, y + h, 0xFF100F20, 0xFF362952);
+					double t = Math.min(1, (System.currentTimeMillis() % 5200) / 4200.0);
+					var frame = new LyricsPainter.Frame(previewWords, Math.round(t * 3400), t, "a quiet orbit", "Violet Tides", previewWords);
+					SkyLyricsRenderer.drawAt(g, font, l, frame, x + w / 2f, y + h / 2f, 0.94f * l.scale, w);
 				},
 				this::lyricsStatus);
 	}
@@ -574,25 +571,6 @@ public class YahuMod implements ClientModInitializer {
 		l.upcomingColor = text;
 		l.outline = outline;
 		l.outlineColor = outlineColor;
-	}
-
-	// the preview box is small: everything as set, the line wrapped to fit it
-	private static YahuConfig.Lyrics previewCopy(YahuConfig.Lyrics l) {
-		YahuConfig.Lyrics p = new YahuConfig.Lyrics();
-		p.style = l.style;
-		p.font = l.font;
-		p.outline = l.outline;
-		p.outlineColor = l.outlineColor;
-		p.sungColor = l.sungColor;
-		p.upcomingColor = l.upcomingColor;
-		p.gradient = l.gradient;
-		p.gradientColor = l.gradientColor;
-		p.uppercase = l.uppercase;
-		p.showNext = false;
-		p.showSongTitle = false;
-		p.popStrength = l.popStrength;
-		p.maxWidth = 92;
-		return p;
 	}
 
 	private String lyricsStatus() {

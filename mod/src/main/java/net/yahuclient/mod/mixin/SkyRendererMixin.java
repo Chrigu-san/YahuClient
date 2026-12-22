@@ -30,7 +30,14 @@ public abstract class SkyRendererMixin {
 			RenderSystem.setShaderFog(skyFog);
 			Skybox.render(config, state, renderTarget);
 			Skybox.markDrawn();
+			YahuMod.drawSkyLyrics(renderTarget);
 			ci.cancel();
 		}
+	}
+
+	// RETURN runs after vanilla has closed its pass. The cancelled HEAD path above never reaches it.
+	@Inject(method = "render", at = @At("RETURN"))
+	private void yahu$lyrics(GpuBufferSlice skyFog, SkyRenderState state, CallbackInfo ci) {
+		YahuMod.drawSkyLyrics(renderTarget);
 	}
 }
